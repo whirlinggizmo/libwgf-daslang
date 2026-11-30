@@ -18,23 +18,20 @@
 # Settings:
 #   DASLANG_DIR    a built daslang tree (required): natively its lib/ (the DLL build), for the
 #                  web its web/output/lib (daslang's web/ build)
-#   WGF_OUT        a staged libwgf variant (default: this checkout's out/<platform>/release)
+#   WGF_OUT        a staged libwgf variant (required): its lib/libwgf.a, include/, and
+#                  share/wgf/ (api.json, and wgf_page.html for the web). Its api.json must be
+#                  the one binding/ was made from; tools/dasbinding.py --from moves the binding
 #   WGF_HEADLESS   WGF_OUT is a headless variant: no window or GPU (the binding's test)
 # A program that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
 # release links only wgf_aot.h's inline wrappers, and so only the calls its scripts make.
 
 set(wgf_daslang_host "${CMAKE_CURRENT_LIST_DIR}")  # this folder: inside the function, the list dir is the caller's
-get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)  # the add-on
 # generated C++ declares what it may not use
 set(wgf_daslang_quiet "-Wno-unused-parameter;-Wno-unused-variable;-Wno-unused-but-set-variable;-Wno-unused-function")
 
 set(DASLANG_DIR "" CACHE PATH "a built daslang tree")
-if(EMSCRIPTEN)
-    set(wgf_daslang_platform wasm32)
-else()
-    set(wgf_daslang_platform linux-x64)
-endif()
-set(WGF_OUT "${wgf_daslang_root}/out/${wgf_daslang_platform}/release" CACHE PATH "a staged libwgf variant")
+set(WGF_OUT "" CACHE PATH "a staged libwgf variant")
 option(WGF_HEADLESS "WGF_OUT is a headless variant: no window or GPU" OFF)
 option(WGF_DASLANG_AOT "native: compile the scripts' AOT C++ into the dev host" ON)
 option(WGF_DASLANG_STANDALONE "build <name>_release, the scripts as a standalone context" ON)
@@ -45,6 +42,36 @@ set(WGF_DASLANG_WEB_DASLIB builtin.das CACHE STRING "daslib files packed into th
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
+
+# the headers_digest an api.json records: on its first lines
+function(wgf_daslang_api_digest file out)
+    file(STRINGS "${file}" line LIMIT_INPUT 1024 REGEX "\"headers_digest\"")
+    string(REGEX MATCH "\"headers_digest\": *\"([0-9a-f]+)\"" found "${line}")
+    set(${out} "${CMAKE_MATCH_1}" PARENT_SCOPE)
+endfunction()
+
+# the staged libwgf: built, and the one binding/ was made from
+function(wgf_daslang_check_libwgf name)
+    if(NOT WGF_OUT)
+        message(FATAL_ERROR "${name}: set WGF_OUT to a staged libwgf variant (libwgf's out/<platform>/<variant>)")
+    endif()
+    if(NOT EXISTS "${WGF_OUT}/lib/libwgf.a")
+        message(FATAL_ERROR "${name}: no staged libwgf in ${WGF_OUT}: stage it with libwgf's tools/stage_variant.py")
+    endif()
+    set(staged "${WGF_OUT}/share/wgf/api.json")
+    if(NOT EXISTS "${staged}")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/api.json: a libwgf older than the add-on")
+    endif()
+    wgf_daslang_api_digest("${staged}" staged_digest)
+    wgf_daslang_api_digest("${wgf_daslang_root}/binding/api.json" binding_digest)
+    if(NOT staged_digest STREQUAL binding_digest)
+        message(FATAL_ERROR "${name}: the staged libwgf's API (headers ${staged_digest}) isn't the binding's "
+            "(headers ${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")
+    endif()
+    if(EMSCRIPTEN AND NOT EXISTS "${WGF_OUT}/share/wgf/wgf_page.html")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than the add-on")
+    endif()
+endfunction()
 
 # the settings every target shares, which must match how the daslang tree was built
 function(wgf_daslang_settings target)
@@ -64,7 +91,7 @@ function(wgf_daslang_settings target)
     else()
         set(gen_include "${DASLANG_DIR}/build/include")
     endif()
-    target_include_directories(${target} PRIVATE "${wgf_daslang_host}" "${wgf_daslang_host}/.."
+    target_include_directories(${target} PRIVATE "${wgf_daslang_host}" "${wgf_daslang_root}/binding"
         "${DASLANG_DIR}/include" "${gen_include}" "${DASLANG_DIR}/3rdparty/fmt/include" "${WGF_OUT}/include")
 endfunction()
 
@@ -85,7 +112,7 @@ endfunction()
 # a host with the compiler in it (the dev host, or the generator): libwgf, the wgf and
 # wgf_runtime modules, and daslang whole
 function(wgf_daslang_compiler_host target)
-    add_executable(${target} "${wgf_daslang_host}/main.cpp" "${wgf_daslang_host}/../module_wgf.cpp"
+    add_executable(${target} "${wgf_daslang_host}/main.cpp" "${wgf_daslang_root}/binding/module_wgf.cpp"
         "${wgf_daslang_host}/module_runtime.cpp")
     wgf_daslang_settings(${target})
     if(EMSCRIPTEN)
@@ -119,7 +146,7 @@ function(wgf_daslang_release name target runtime dir)
         set(release "${CMAKE_CURRENT_BINARY_DIR}/${dir}")
         set_target_properties(${target} PROPERTIES SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${release}")
         set(WGF_EXAMPLE ${target})
-        configure_file("${wgf_daslang_root}/examples/c/wgf_page.html" "${release}/index.html" @ONLY)
+        configure_file("${WGF_OUT}/share/wgf/wgf_page.html" "${release}/index.html" @ONLY)
     else()
         target_compile_definitions(${target} PRIVATE SIZE_OF_VOID_P=8)  # daslang's static runtime
         target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${DASLANG_DIR}/lib/${runtime}")
@@ -143,15 +170,13 @@ function(wgf_daslang_app name)
     elseif(NOT EMSCRIPTEN AND NOT EXISTS "${DASLANG_DIR}/lib/liblibDaScriptDyn.so")
         message(FATAL_ERROR "${name}: no daslang build in ${DASLANG_DIR}/lib")
     endif()
-    if(NOT EXISTS "${WGF_OUT}/lib/libwgf.a")
-        message(FATAL_ERROR "${name}: no staged libwgf in ${WGF_OUT}; run tools/stage_variant.py first")
-    endif()
+    wgf_daslang_check_libwgf(${name})
     get_filename_component(scripts "${arg_SCRIPTS}" ABSOLUTE)
     if(NOT EXISTS "${scripts}/main.das")
         message(FATAL_ERROR "${name}: no ${scripts}/main.das")
     endif()
     file(GLOB_RECURSE script_files CONFIGURE_DEPENDS "${scripts}/*.das")
-    set(page "${wgf_daslang_root}/examples/c/wgf_page.html")
+    set(page "${WGF_OUT}/share/wgf/wgf_page.html")
 
     # ---- the dev host ----
     wgf_daslang_compiler_host(${name})

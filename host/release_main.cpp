@@ -1,6 +1,6 @@
 // The daslang release host: the app's scripts as a standalone daslang context, generated C++
 // built by `<app>_aotgen --tool <daslang>/utils/aot/main.das -ctx scripts/main.das <dir>`
-// (bindings/daslang/host/wgf_daslang.cmake).
+// (host/wgf_daslang.cmake).
 // Nothing is compiled at run time: no .das files, no daslang tree and no compiler in the
 // binary, and so no hot reload (an edit needs a rebuild).
 //

@@ -4,7 +4,7 @@ pushed to the page over a websocket (/ws), so it reloads them as they are saved.
 
     tools/serve_daslang.py [options]   (run from the app's folder: --help lists them)
 
-The app is built for the web with bindings/daslang/host/wgf_daslang.cmake (wgf_daslang_app):
+The app is built for the web with host/wgf_daslang.cmake (wgf_daslang_app):
 its dev page (build-web/web/ by default) fetches every script at start through
 GET /__list?dir=scripts&ext=.das, then each file, and takes changes over /ws:
   page -> server  {"type":"watch","data":{"watch":[{"dir":"scripts","ext":".das","recursive":true}]}}
@@ -62,9 +62,9 @@ default (the app's folder) serves the whole app: keep --host 127.0.0.1 unless yo
 to reach it from another device. The page watches scripts/**/*.das under it.
 
 examples, from the app's folder:
-  python3 <libwgf>/tools/serve_daslang.py
-  python3 <libwgf>/tools/serve_daslang.py --site-root build-web/web-release
-  python3 <libwgf>/tools/serve_daslang.py --host 0.0.0.0 --tls --keys-dir ~/certs
+  python3 <libwgf-daslang>/tools/serve_daslang.py
+  python3 <libwgf-daslang>/tools/serve_daslang.py --site-root build-web/web-release
+  python3 <libwgf-daslang>/tools/serve_daslang.py --host 0.0.0.0 --tls --keys-dir ~/certs
 """
 
 

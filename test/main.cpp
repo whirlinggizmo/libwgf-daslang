@@ -1,4 +1,4 @@
-// The daslang binding's test host (tools/check_binding.py, step daslang): the generated
+// The daslang binding's test host (tools/check.py): the generated
 // module, a daslang context, and the test script's main().
 //
 //     test <daslang root> <test.das>

@@ -1,5 +1,5 @@
 // The daslang host (the dev one): libwgf owns the main loop (wgf_app_run), daslang runs the
-// app. bindings/daslang/host/wgf_daslang.cmake builds it for an app (wgf_daslang_app).
+// app. host/wgf_daslang.cmake builds it for an app (wgf_daslang_app).
 //
 // The four libwgf callbacks call the script's [export] functions:
 //   configure()  before the window opens (optional) - title, size, flags

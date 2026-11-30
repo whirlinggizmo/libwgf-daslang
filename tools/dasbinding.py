@@ -1,9 +1,15 @@
-"""The daslang binding: libwgf's C API as a daslang module, `require wgf`, written by
-tools/gen_binding.py into bindings/daslang/ from the headers' model (tools/headers.py).
-Standard library only.
+"""The daslang binding: libwgf's C API as a daslang module, `require wgf`, written into binding/
+from binding/api.json, the API a staged libwgf describes (share/wgf/api.json). Standard library
+only: no clang and none of libwgf's tools.
 
-A daslang host compiles bindings/daslang/module_wgf.cpp into itself, beside libwgf's
-library, and pulls it in with NEED_MODULE(Module_Wgf) (bindings/daslang/README.md). The
+    tools/dasbinding.py                 regenerate binding/ from binding/api.json
+    tools/dasbinding.py --from <path>   take a staged libwgf's api.json (<path> is the variant, or
+                                        the file), then regenerate: how the binding moves to a
+                                        new libwgf
+    tools/dasbinding.py --check         binding/ is what binding/api.json makes, or exit 1
+
+A daslang host compiles binding/module_wgf.cpp into itself, beside libwgf's
+library, and pulls it in with NEED_MODULE(Module_Wgf) (README.md). The
 module declares:
   - each exported call, under its C name, bound with addExtern. Its types cross as the
     header spells them where daslang has the same type: numbers, bool, strings
@@ -12,13 +18,14 @@ module declares:
   - each kind of handle (wgf_actor_t, ...), wgf_handle_t, and wgf_color_t as uint, 0 for none;
   - each enum as int: its values as constants under their C names (WGF_KEY_SPACE), and
     a call that takes or gives one through a small wrapper that casts;
-  - wgf_vec2_t, wgf_vec3_t and wgf_vec4_t, which calls give by value, as float2, float3 and
-    float4, through a wrapper;
+  - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls give and take by value, as
+    float2, float3, float4 and float4, through a wrapper;
   - each #define of a number, and each stock color (WGF_COLOR_RED), as a constant.
-A call it can't express (a callback, an untyped pointer) is in SKIPPED, with why. A type
-it doesn't know stops it, named.
+A call it can't express (a callback, an untyped pointer) is in SKIPPED, with why, and a call
+that takes or gives a type in SKIPPED_TYPES is left out with the type's reason. A type it
+doesn't know stops it, named.
 
-bindings/daslang/wgf_aot.h defines the wrappers, inline, and includes the public headers: AOT
+binding/wgf_aot.h defines the wrappers, inline, and includes the public headers: AOT
 C++ that daslang generates from a script includes it (the module's aotRequire), and calls each
 call by its C name or the wrapper's. module_wgf.cpp names every call, so a program that links
 it links all of libwgf; a standalone context, which doesn't register the module, needs only
@@ -26,15 +33,23 @@ wgf_aot.h, and so links only the calls the script makes. The module sets daslang
 daslang it is built against has the flag: it binds no handled types, so a standalone context
 needs no module registry for it.
 """
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'bindings' / 'daslang'
+OUT = ROOT / 'binding'
+API = OUT / 'api.json'  # the libwgf the binding is made from
 WIDTH = 120  # tools/check_lines.py: at most 120 columns
 
 # Exported calls the module doesn't bind, and why.
 SKIPPED = {
     'wgf_app_run': 'the host runs the loop: it calls wgf_app_run with C callbacks that call the script',
+}
+
+# Types the module doesn't bind, and why: a call that takes or gives one is skipped, listed in the README.
+SKIPPED_TYPES = {
+    'wgf_mat4_t': ('a matrix by value: daslang\'s float4x4 is a handled type, and a standalone context '
+                   'that reaches one registers the math module, which a release otherwise leaves out'),
 }
 
 # C spellings daslang takes as they are (a new one stops the generator, named)
@@ -44,11 +59,12 @@ NUMBERS = {
     'int64_t': 'int64_t', 'uint64_t': 'uint64_t', 'int8_t': 'int8_t', 'uint8_t': 'uint8_t',
     'int16_t': 'int16_t', 'uint16_t': 'uint16_t', 'unsigned char': 'uint8_t', 'char': 'char',
 }
-# what a call gives by value that daslang holds as a vector: (daslang's C++ type, fields)
+# what a call gives or takes by value that daslang holds as a vector: (daslang's C++ type, fields)
 VECTORS = {
     'wgf_vec2_t': ('das::float2', 'xy'),
     'wgf_vec3_t': ('das::float3', 'xyz'),
     'wgf_vec4_t': ('das::float4', 'xyzw'),
+    'wgf_quat_t': ('das::float4', 'xyzw'),
 }
 # names daslang reserves, which a parameter can't take
 KEYWORDS = {
@@ -65,6 +81,35 @@ WRAPPERS = 'wgf_das'  # the namespace of the wrappers (wgf_aot.h)
 
 class DasError(Exception):
     pass
+
+
+FORMAT = 1  # the api.json format this reads (libwgf bumps it when the shape changes)
+
+
+class Record:
+    """An api.json entry, its fields as attributes."""
+
+    def __init__(self, **fields):
+        self.__dict__.update(fields)
+
+
+def load(path):
+    """libwgf's api.json as the model write() takes. It lists only exported, non-static calls."""
+    data = json.loads(Path(path).read_text())
+    if data.get('format') != FORMAT:
+        raise DasError(f'{path}: api.json format {data.get("format")}; this generator reads format {FORMAT}')
+    functions = {}
+    for fn in data['functions']:
+        params = [Record(name=p['name'], type=p['type']) for p in fn['params']]
+        functions[fn['name']] = Record(name=fn['name'], params=params, returns=fn['returns']['type'],
+                                       header=fn['header'], variadic=fn['variadic'])
+    return Record(
+        version=data['version'], digest=data['headers_digest'],
+        headers=[h['path'] for h in data['headers']],
+        functions=functions,
+        enums={e['name']: Record(values=[v['name'] for v in e['values']]) for e in data['enums']},
+        typedefs={t['name']: (t['type'], t['header']) for t in data['typedefs']},
+        defines={d['name']: (d['value'], d['header']) for d in data['defines']})
 
 
 class Types:
@@ -106,8 +151,22 @@ class Types:
         return base in VECTORS and not stars
 
     def wrapped_param(self, spelling):
-        """The wrapper's parameter type: int for an enum, else the header's spelling."""
-        return 'int32_t' if self.is_enum(spelling) else spelling.strip()
+        """The wrapper's parameter type: int for an enum, daslang's vector for a vector, else the
+        header's spelling."""
+        if self.is_enum(spelling):
+            return 'int32_t'
+        if self.is_vector(spelling):
+            return VECTORS[self.base(spelling)[1]][0]
+        return spelling.strip()
+
+    def wrapped_arg(self, spelling, name):
+        """What the wrapper passes the C call for its parameter `name`."""
+        if self.is_enum(spelling):
+            return f'({spelling.strip()}){name}'
+        if self.is_vector(spelling):
+            base = self.base(spelling)[1]
+            return f'{base}{{{", ".join(f"{name}.{c}" for c in VECTORS[base][1])}}}'
+        return name
 
     def wrapped_return(self, spelling):
         if self.is_enum(spelling):
@@ -131,15 +190,15 @@ def wrap(head, items, tail, indent):
 
 
 def needs_wrapper(fn, types):
-    return types.is_enum(fn.returns) or types.is_vector(fn.returns) or any(types.is_enum(p.type) for p in fn.params)
+    return (types.is_enum(fn.returns) or types.is_vector(fn.returns)
+            or any(types.is_enum(p.type) or types.is_vector(p.type) for p in fn.params))
 
 
 def wrapper_text(fn, types):
     """The wrapper, inline in wgf_aot.h. It takes the C call's name in its own namespace, so
     it calls the C one as `::name`."""
     params = [f'{types.wrapped_param(p.type)} {param_name(p.name)}' for p in fn.params]
-    args = [f'({p.type.strip()}){param_name(p.name)}' if types.is_enum(p.type) else param_name(p.name)
-            for p in fn.params]
+    args = [types.wrapped_arg(p.type, param_name(p.name)) for p in fn.params]
     returns = types.wrapped_return(fn.returns)
     if types.is_vector(fn.returns):
         fields = VECTORS[types.base(fn.returns)[1]][1]
@@ -176,11 +235,17 @@ def numbers(api):
 
 
 def write(api, mark):
-    """{path: text} for bindings/daslang/."""
+    """{path: text} for binding/."""
     types = Types(api)
     calls = []
+    skipped = dict(SKIPPED)
     for fn in api.functions.values():
-        if not fn.exported or fn.static or fn.name in SKIPPED:
+        if fn.name in SKIPPED:
+            continue
+        named = [t for t in SKIPPED_TYPES
+                 if types.base(fn.returns)[1] == t or any(types.base(p.type)[1] == t for p in fn.params)]
+        if named:
+            skipped[fn.name] = f'takes or gives `{named[0]}`'
             continue
         if fn.variadic:
             raise DasError(f'{fn.name}: a variadic call: skip it with a reason')
@@ -188,7 +253,7 @@ def write(api, mark):
         for p in fn.params:
             types.check(p.type, f'{fn.name}({p.name})')
         calls.append(fn)
-    missing = sorted(set(SKIPPED) - {f.name for f in api.functions.values() if f.exported})
+    missing = sorted(set(SKIPPED) - set(api.functions))
     if missing:
         raise DasError(f'SKIPPED names calls the headers don\'t export: {", ".join(missing)}')
     includes = ''.join(f'#include "{Path(h).name}"\n' for h in api.headers)
@@ -282,33 +347,8 @@ def write(api, mark):
     readme = [f'<!-- {mark} -->\n',
               '# libwgf for daslang\n\n',
               'libwgf\'s C API as a daslang module: a script writes `require wgf` and calls libwgf by its C names.\n',
-              'Written by `tools/gen_binding.py` (`tools/dasbinding.py`) from the headers; don\'t edit it.\n\n',
-              '## An app\n\n',
-              'An app is its scripts, `main.das` among them, and a `CMakeLists.txt` that includes the host:\n\n',
-              '```cmake\ncmake_minimum_required(VERSION 3.16)\nproject(my_app CXX)\n',
-              'include(<libwgf>/bindings/daslang/host/wgf_daslang.cmake)\n',
-              'wgf_daslang_app(my_app SCRIPTS scripts)\n```\n\n',
-              'It builds against a daslang tree (`DASLANG_DIR`) and a staged libwgf (`WGF_OUT`, by default\n',
-              'this checkout\'s `out/<platform>/release`). `examples/daslang/hello/` is one. The daslang\n',
-              'tree is built from the `patched` branch of github.com/robknopf/daScript: upstream, with a\n',
-              'standalone context registering modules only where it needs them, and the web\'s size-built\n',
-              'runtimes.\n\n',
-              '- **Natively** (`cmake -B build -DDASLANG_DIR=...`): `my_app`, the dev host, compiles the\n',
-              '  scripts at start and reloads them as they change, with each one\'s AOT C++ compiled in;\n',
-              '  `my_app_release` is the scripts as a standalone context, with no compiler and no `.das` files.\n',
-              '- **For the web** (`emcmake cmake -B build-web ...`): `build-web/web/` is the dev page, which\n',
-              '  fetches its scripts from `tools/serve_daslang.py` (run from the app\'s folder) and reloads them\n',
-              '  as they change; `build-web/web-release/` is the standalone context, linked with daslang\'s\n',
-              '  runtime alone, built for size in bitcode and link-time optimized with libwgf (daslang\'s\n',
-              '  web build makes it: its target `libDaScript_runtime_small_lto`).\n\n',
-              '`main.das` exports what the host calls (`[export] def`): `configure()` before the window opens,\n',
-              '`init()` once it has (again after each reload), `tick()` at the fixed rate, `frame()` every\n',
-              'frame (the one it must have), `shutdown()` at the end, and `before_reload()` on the old\n',
-              'script before a reload replaces it.\n\n',
-              '`require wgf_runtime` gives a script what the host adds: `is_reload()`, and\n',
-              '`runtime_store_int/float/string(key, value)` and `runtime_load_*(key, default)`, values the\n',
-              'host keeps across a reload. The host is `host/`; libwgf owns the loop, so the host calls\n',
-              '`wgf_app_run` with C callbacks that call the script, and the module doesn\'t bind it.\n\n',
+              f'Written by `tools/dasbinding.py` from `api.json`, libwgf {api.version} (headers {api.digest});\n',
+              'don\'t edit it. `../README.md` says how an app uses it.\n\n',
               '## A host of your own\n\n',
               'A daslang host compiles `module_wgf.cpp` into itself, with this folder and a staged variant\'s\n',
               '`include/` on its include path, links libwgf, and pulls the module in before\n',
@@ -317,7 +357,8 @@ def write(api, mark):
               '## How the types cross\n\n',
               '- **Handles** (`wgf_actor_t`, ...), `wgf_handle_t` and `wgf_color_t`: `uint`, 0 for none.\n',
               '- **Enums:** `int`. Each value is a constant under its C name: `wgf_keyboard_is_pressed(WGF_KEY_SPACE)`.\n',
-              '- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`** given by value: `float2`, `float3`, `float4`.\n',
+              '- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** given or taken by value: `float2`,\n',
+              '  `float3`, `float4`, and `float4` (x, y, z, w).\n',
               '- **Strings:** `string`. A string a call gives is libwgf\'s: copy it to keep it past the next call.\n',
               '- **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes\n',
               '  `addr(...)`, which is unsafe.\n',
@@ -329,7 +370,9 @@ def write(api, mark):
               'The module binds no handled types; on a daslang with the `registryFreeAtRuntime` module flag\n',
               'it sets it, so a standalone context registers no modules for it.\n\n',
               '## Not bound\n\n']
-    readme += [f'- `{name}`: {why}.\n' for name, why in sorted(SKIPPED.items())]
+    readme += [f'- `{name}`: {why}.\n' for name, why in sorted(skipped.items())]
+    readme += [f'\n`{t}`: {why}.\n' for t, why in sorted(SKIPPED_TYPES.items())
+               if any(why_call == f'takes or gives `{t}`' for why_call in skipped.values())]
     readme.append(f'\n{len(calls)} calls bound.\n')
     return {
         OUT / 'module_wgf.cpp': ''.join(cpp),
@@ -338,8 +381,44 @@ def write(api, mark):
     }
 
 
-if __name__ == '__main__':
+def mark(api):
+    return (f'Generated by tools/dasbinding.py from binding/api.json (libwgf {api.version}, '
+            f'headers {api.digest}): edit the generator, not this.')
+
+
+def main():
     import argparse
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
-                            epilog='A module the other tools import: there is nothing to run.').parse_args()
-    raise SystemExit('dasbinding.py: a module the other tools import: there is nothing to run')
+    import shutil
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--from', dest='source', metavar='PATH',
+                    help='a staged libwgf variant, or its api.json, to take before regenerating')
+    ap.add_argument('--check', action='store_true', help='check binding/ against binding/api.json; write nothing')
+    args = ap.parse_args()
+    try:
+        if args.source:
+            source = Path(args.source)
+            if source.is_dir():
+                source = source / 'share' / 'wgf' / 'api.json'
+            load(source)  # refuse a format this can't read before replacing anything
+            if args.check:
+                raise DasError('--from and --check: check binding/api.json, or take a new one')
+            shutil.copyfile(source, API)
+        api = load(API)
+        files = write(api, mark(api))
+    except (DasError, OSError, KeyError, ValueError) as e:
+        raise SystemExit(f'dasbinding.py: {e}')
+    stale = [path for path, text in files.items() if not path.exists() or path.read_text() != text]
+    if args.check:
+        for path in stale:
+            print(f'dasbinding.py: {path.relative_to(ROOT)} is stale: run tools/dasbinding.py')
+        print(f'dasbinding.py: {len(files) - len(stale)} of {len(files)} file(s) up to date '
+              f'(libwgf {api.version}, headers {api.digest})')
+        return 1 if stale else 0
+    for path in stale:
+        path.write_text(files[path])
+    print(f'dasbinding.py: libwgf {api.version} (headers {api.digest}): {len(stale)} file(s) written')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

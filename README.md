@@ -1,0 +1,82 @@
+# libwgf-daslang
+
+[daslang](https://daslang.io/) on [libwgf](https://github.com/whirlinggizmo/libwgf): libwgf's C
+API as a daslang module (`require wgf`), and a host that runs a daslang app on it, with hot
+reload while developing and a standalone release with no compiler in it.
+
+## What it needs
+
+- **A built daslang tree** (`DASLANG_DIR`), from the `patched` branch of
+  [robknopf/daScript](https://github.com/robknopf/daScript): upstream daslang plus what this
+  add-on relies on (a standalone context registers modules only when it needs them, and the
+  web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
+  which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
+- **A staged libwgf variant** (`WGF_OUT`): libwgf's `out/<platform>/<variant>`, made by its
+  `tools/stage_variant.py`. Its `share/wgf/api.json` must be the one `binding/` was made from;
+  the build stops, saying what to run, when it isn't.
+
+`binding/api.json` names the libwgf this targets (its `version` and `headers_digest`).
+
+## An app
+
+An app is its scripts, `main.das` among them, and a `CMakeLists.txt` that includes the host:
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(my_app CXX)
+include(<libwgf-daslang>/host/wgf_daslang.cmake)
+wgf_daslang_app(my_app SCRIPTS scripts)
+```
+
+`examples/hello/` is one.
+
+- **Natively** (`cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release`):
+  `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each
+  one's AOT C++ compiled in; `my_app_release` is the scripts as a standalone context, with no
+  compiler and no `.das` files, stripped.
+- **For the web** (`emcmake cmake -B build-web -DDASLANG_DIR=... -DWGF_OUT=<libwgf>/out/wasm32/release`):
+  `build-web/web/` is the dev page, which fetches its scripts from `tools/serve_daslang.py` (run
+  from the app's folder) and reloads them as they change; `build-web/web-release/` is the
+  standalone context, linked with daslang's size-built runtime and link-time optimized with libwgf.
+
+`main.das` exports what the host calls (`[export] def`): `configure()` before the window opens,
+`init()` once it has (again after each reload), `tick()` at the fixed rate, `frame()` every
+frame (the one it must have), `shutdown()` at the end, and `before_reload()` on the old script
+before a reload replaces it.
+
+`require wgf_runtime` gives a script what the host adds: `is_reload()`, and
+`runtime_store_int/float/string(key, value)` and `runtime_load_*(key, default)`, values the
+host keeps across a reload. libwgf owns the loop, so the host calls `wgf_app_run` with C
+callbacks that call the script.
+
+## Moving to a new libwgf
+
+```sh
+python3 tools/dasbinding.py --from <libwgf>/out/<platform>/<variant>
+```
+
+takes that variant's `api.json` into `binding/` and regenerates the module from it. Commit both:
+the diff of `binding/api.json` is libwgf's API change. `binding/README.md` says how each type
+crosses and which calls aren't bound.
+
+## Checks
+
+```sh
+python3 tools/dasbinding.py --check
+python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-headless
+```
+
+The first says `binding/` is what `binding/api.json` makes; CI runs it. The second needs a
+daslang tree and a headless libwgf: it checks the staged `api.json` is the binding's, builds the
+test host (`test/`) and runs its script, and builds `examples/hello` and runs its dev host and its
+release for 30 headless frames each.
+
+## Layout
+
+| path | what |
+|---|---|
+| `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `api.json`, the libwgf it is made from |
+| `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
+| `tools/` | `dasbinding.py` (the generator), `serve_daslang.py` (the web dev server), `check.py` |
+| `test/` | the binding's test host and script |
+| `examples/` | `hello` |

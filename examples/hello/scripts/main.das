@@ -64,5 +64,5 @@ def frame() {
 
 [export]
 def main() {
-    print("run this with the daslang host (bindings/daslang/README.md), not daslang\n")
+    print("run this with the daslang host (README.md), not daslang\n")
 }
