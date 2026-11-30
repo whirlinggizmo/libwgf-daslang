@@ -8,7 +8,8 @@
              variant and daslang's DLL build), and its test (test/test.das) run
   hello      examples/hello built by host/wgf_daslang.cmake, and its dev host and its release
              each run for 30 headless frames
-  template   template/, the app to copy, the same way
+  template   template/, the app to copy, copied out by tools/new.py (as newapp, into
+             build/check/newapp) and checked the same way
 
 --daslang defaults to $DASLANG_DIR and --wgf to $WGF_OUT. --wgf names a headless variant
 (libwgf's out/linux-x64/debug-headless): the checks open no window. Linux only for now.
@@ -103,7 +104,12 @@ def step_hello(das, wgf):
 
 
 def step_template(das, wgf):
-    return run_app('template', ROOT / 'template', 'hellowgf', das, wgf)
+    copy = WORK / 'newapp'
+    shutil.rmtree(copy, ignore_errors=True)
+    made = run([sys.executable, ROOT / 'tools' / 'new.py', copy])
+    if not show('template (tools/new.py)', made.returncode == 0, made.stdout):
+        return False
+    return run_app('template', copy, 'newapp', das, wgf)
 
 
 def main():

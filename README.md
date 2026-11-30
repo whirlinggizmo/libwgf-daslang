@@ -31,7 +31,8 @@ include(<libwgf-daslang>/host/wgf_daslang.cmake)
 wgf_daslang_app(my_app SCRIPTS scripts)
 ```
 
-`examples/hello/` is one, and `template/` is the same app set up to be copied out and renamed.
+`examples/hello/` is one, and `template/` is the same app set up to be copied out and renamed:
+`python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
 - **Natively** (`cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release`):
   `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each
@@ -71,8 +72,8 @@ python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-he
 
 The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a
 daslang tree and a headless libwgf: it checks the staged `libwgf-api.json` is the binding's, builds the
-test host (`test/`) and runs its script, and builds `examples/hello` and `template/` and runs each
-one's dev host and release for 30 headless frames. Every build is CMake's.
+test host (`test/`) and runs its script, and builds `examples/hello` and a copy of `template/` made
+by `tools/new.py`, and runs each one's dev host and release for 30 headless frames. Every build is CMake's.
 
 ## Layout
 
@@ -80,7 +81,7 @@ one's dev host and release for 30 headless frames. Every build is CMake's.
 |---|---|
 | `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a staged `share/wgf/libwgf-api.json`) |
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
-| `tools/` | `dasbinding.py` (the generator), `serve_daslang.py` (the web dev server), `check.py` |
+| `tools/` | `dasbinding.py` (the generator), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |
 | `examples/` | `hello` |
 | `template/` | `hellowgf`, an app to copy and rename |

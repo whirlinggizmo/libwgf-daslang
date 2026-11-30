@@ -1,6 +1,7 @@
 # hellowgf
 
-A daslang app on libwgf, the template for one: copy this folder anywhere and rename it. It's
+A daslang app on libwgf, the template for one: `python3 <libwgf-daslang>/tools/new.py <dir>`
+copies it to `<dir>`, named for it (`--name` names it otherwise). It's
 the same program as `examples/hello`: libwgf's `app-hello` in daslang, with hot reload.
 
 The app is only its scripts and a `CMakeLists.txt`. libwgf-daslang builds and runs it:
@@ -38,7 +39,7 @@ Each falls back to the environment variable of its name.
   `share/wgf/libwgf-api.json` is the one libwgf-daslang's binding was made from; the build stops, saying
   what to run, when it isn't. Run libwgf's `tools/stage_variant.py` after pulling it.
 - **`WGF_DASLANG_DIR`:** a libwgf-daslang checkout. Inside libwgf-daslang it's this folder's
-  parent; a copy elsewhere names it.
+  parent; `tools/new.py`'s copy names the checkout it came from, and a copy made by hand names it.
 
 ## The scripts
 
