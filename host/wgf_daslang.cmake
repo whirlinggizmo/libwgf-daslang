@@ -1,7 +1,9 @@
-# wgf_daslang_app(<name> SCRIPTS <dir>): a daslang app on libwgf. Its scripts are <dir>,
-# with <dir>/main.das the program (the entry points the host calls: configure, init, tick,
-# frame, shutdown, before_reload; frame required). An app's CMakeLists.txt includes this file
-# and calls it once. Natively it builds:
+# wgf_daslang_app(<name> SCRIPTS <dir> [ASSETS <dir>]): a daslang app on libwgf. Its scripts
+# are <dir>, with <dir>/main.das the program (the entry points the host calls: configure, init,
+# tick, frame, shutdown, before_reload; frame required). ASSETS: the app's files, copied beside
+# its programs at each build (assets/ in the build folder natively, and in web/ and
+# web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. An app's
+# CMakeLists.txt includes this file and calls it once. Natively it builds:
 #   <name>          the dev host: compiles the scripts at start, hot-reloads them as they
 #                   change, the AOT C++ of each compiled in (WGF_DASLANG_AOT)
 #   <name>_release  the scripts as a standalone daslang context: no compiler, no .das files
@@ -156,7 +158,7 @@ function(wgf_daslang_release name target runtime dir)
 endfunction()
 
 function(wgf_daslang_app name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "SCRIPTS" "")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "SCRIPTS;ASSETS" "")
     if(NOT DASLANG_DIR)
         message(FATAL_ERROR "${name}: set DASLANG_DIR to a built daslang tree")
     endif()
@@ -176,6 +178,22 @@ function(wgf_daslang_app name)
     endif()
     file(GLOB_RECURSE script_files CONFIGURE_DEPENDS "${scripts}/*.das")
     set(page "${WGF_OUT}/share/wgf/wgf_page.html")
+    if(arg_ASSETS)
+        get_filename_component(assets "${arg_ASSETS}" ABSOLUTE)
+        if(EMSCRIPTEN)
+            set(beside "${CMAKE_CURRENT_BINARY_DIR}/web")
+            if(WGF_DASLANG_STANDALONE)
+                list(APPEND beside "${CMAKE_CURRENT_BINARY_DIR}/web-release")
+            endif()
+        else()
+            set(beside "${CMAKE_CURRENT_BINARY_DIR}")
+        endif()
+        set(copies)
+        foreach(dir IN LISTS beside)
+            list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E copy_directory "${assets}" "${dir}/assets")
+        endforeach()
+        add_custom_target(${name}_assets ALL ${copies} COMMENT "${name}: its assets" VERBATIM)
+    endif()
 
     # ---- the dev host ----
     wgf_daslang_compiler_host(${name})

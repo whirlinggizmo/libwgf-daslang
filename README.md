@@ -28,10 +28,10 @@ An app is its scripts, `main.das` among them, and a `CMakeLists.txt` that includ
 cmake_minimum_required(VERSION 3.16)
 project(my_app CXX)
 include(<libwgf-daslang>/host/wgf_daslang.cmake)
-wgf_daslang_app(my_app SCRIPTS scripts)
+wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside each program
 ```
 
-`examples/hello/` is one, and `template/` is the same app set up to be copied out and renamed:
+`examples/hello/` is one, `examples/asteroids/` a game, and `template/` is the same app set up to be copied out and renamed:
 `python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
 - **Natively** (`cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release`):
@@ -47,6 +47,9 @@ wgf_daslang_app(my_app SCRIPTS scripts)
 `init()` once it has (again after each reload), `tick()` at the fixed rate, `frame()` every
 frame (the one it must have), `shutdown()` at the end, and `before_reload()` on the old script
 before a reload replaces it.
+
+Other `.das` files in the scripts folder are modules `main.das` can require. Each starts with
+`module <name>`: without it daslang writes no AOT C++ for its functions, and they run interpreted.
 
 `require wgf_runtime` gives a script what the host adds: `is_reload()`, and
 `runtime_store_int/float/string(key, value)` and `runtime_load_*(key, default)`, values the
@@ -73,7 +76,8 @@ python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-he
 The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a
 daslang tree and a headless libwgf: it checks the staged `libwgf-api.json` is the binding's, builds the
 test host (`test/`) and runs its script, and builds `examples/hello` and a copy of `template/` made
-by `tools/new.py`, and runs each one's dev host and release for 30 headless frames. Every build is CMake's.
+by `tools/new.py`, and runs each one's dev host and release for 30 headless frames, every function
+of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both. Every build is CMake's.
 
 ## Layout
 
@@ -83,5 +87,5 @@ by `tools/new.py`, and runs each one's dev host and release for 30 headless fram
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
 | `tools/` | `dasbinding.py` (the generator), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |
-| `examples/` | `hello` |
+| `examples/` | `hello`, and `asteroids` (libwgf's game) |
 | `template/` | `hellowgf`, an app to copy and rename |

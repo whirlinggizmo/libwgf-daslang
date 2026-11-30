@@ -6,10 +6,12 @@
              staged libwgf's libwgf-api.json is that one
   binding    the test host (test/, built by CMake with the generated module against the
              variant and daslang's DLL build), and its test (test/test.das) run
-  hello      examples/hello built by host/wgf_daslang.cmake, and its dev host and its release
-             each run for 30 headless frames
+  hello      examples/hello built by host/wgf_daslang.cmake, and its dev host (every function
+             AOT) and its release each run for 30 headless frames
   template   template/, the app to copy, copied out by tools/new.py (as newapp, into
              build/check/newapp) and checked the same way
+  asteroids  examples/asteroids built the same way, and its playthrough (autopilot/) flown
+             on its dev host and its release: every expectation must hold
 
 --daslang defaults to $DASLANG_DIR and --wgf to $WGF_OUT. --wgf names a headless variant
 (libwgf's out/linux-x64/debug-headless): the checks open no window. Linux only for now.
@@ -17,6 +19,7 @@ Every build is CMake's, into build/check/. Standard library only.
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build' / 'check'
-STEPS = ('generated', 'binding', 'hello', 'template')
+STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids')
 TAIL = 30  # lines of a failure's output shown
 
 
@@ -85,16 +88,27 @@ def step_binding(das, wgf):
     return show('binding', ran.returncode == 0 and 'daslang binding test: PASS' in ran.stdout, ran.stdout)
 
 
-def run_app(name, source, program, das, wgf):
-    """An app built, and its dev host and its release each run for 30 headless frames."""
+def all_aot(output):
+    """Whether the dev host said every function of the scripts runs as AOT C++."""
+    found = re.search(r'(\d+) of (\d+) functions AOT', output)
+    return found is not None and found.group(1) == found.group(2)
+
+
+def run_app(name, source, program, das, wgf, autopilot=None):
+    """An app built, and its dev host and its release each run: for 30 headless frames, or
+    flying `autopilot`, every expectation of which must hold."""
     folder = build(name, source, das, wgf)
     if folder is None:
         return False
-    env = dict(os.environ, LIBWGF_HEADLESS_FRAMES='30')
+    if autopilot:
+        env = dict(os.environ, LIBWGF_AUTOPILOT=str(autopilot))
+    else:
+        env = dict(os.environ, LIBWGF_HEADLESS_FRAMES='30')
     passed = True
-    for exe, want in ((program, 'functions AOT'), (f'{program}_release', None)):
-        ran = run([folder / exe], cwd=folder, env=env, timeout=120)
-        ok = ran.returncode == 0 and 'exception' not in ran.stdout and (want is None or want in ran.stdout)
+    for exe, dev in ((program, True), (f'{program}_release', False)):
+        ran = run([folder / exe], cwd=folder, env=env, timeout=300)
+        ok = (ran.returncode == 0 and 'exception' not in ran.stdout and (not dev or all_aot(ran.stdout))
+              and (autopilot is None or 'wgf_autopilot: PASS' in ran.stdout))
         passed = show(f'{name} ({exe})', ok, ran.stdout) and passed
     return passed
 
@@ -112,6 +126,11 @@ def step_template(das, wgf):
     return run_app('template', copy, 'newapp', das, wgf)
 
 
+def step_asteroids(das, wgf):
+    game = ROOT / 'examples' / 'asteroids'
+    return run_app('asteroids', game, 'asteroids', das, wgf, game / 'autopilot' / 'playthrough.autopilot')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
@@ -127,7 +146,8 @@ def main():
         ap.error(f'no staged libwgf in {wgf} (lib/libwgf.a)')
     if not sys.platform.startswith('linux'):
         ap.error('Linux only for now')
-    steps = {'generated': step_generated, 'binding': step_binding, 'hello': step_hello, 'template': step_template}
+    steps = {'generated': step_generated, 'binding': step_binding, 'hello': step_hello, 'template': step_template,
+             'asteroids': step_asteroids}
     passed = True
     for name in args.only or STEPS:
         passed = steps[name](das, wgf) and passed
