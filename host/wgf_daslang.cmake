@@ -43,10 +43,10 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# the headers_digest an api.json records: on its first lines
+# the api_digest an api.json records (of everything bindable, docs left out): on its first lines
 function(wgf_daslang_api_digest file out)
-    file(STRINGS "${file}" line LIMIT_INPUT 1024 REGEX "\"headers_digest\"")
-    string(REGEX MATCH "\"headers_digest\": *\"([0-9a-f]+)\"" found "${line}")
+    file(STRINGS "${file}" line LIMIT_INPUT 1024 REGEX "\"api_digest\"")
+    string(REGEX MATCH "\"api_digest\": *\"([0-9a-f]+)\"" found "${line}")
     set(${out} "${CMAKE_MATCH_1}" PARENT_SCOPE)
 endfunction()
 
@@ -65,8 +65,8 @@ function(wgf_daslang_check_libwgf name)
     wgf_daslang_api_digest("${staged}" staged_digest)
     wgf_daslang_api_digest("${wgf_daslang_root}/binding/api.json" binding_digest)
     if(NOT staged_digest STREQUAL binding_digest)
-        message(FATAL_ERROR "${name}: the staged libwgf's API (headers ${staged_digest}) isn't the binding's "
-            "(headers ${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")
+        message(FATAL_ERROR "${name}: the staged libwgf's API (${staged_digest}) isn't the binding's "
+            "(${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")
     endif()
     if(EMSCRIPTEN AND NOT EXISTS "${WGF_OUT}/share/wgf/wgf_page.html")
         message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than the add-on")
@@ -112,8 +112,13 @@ endfunction()
 # a host with the compiler in it (the dev host, or the generator): libwgf, the wgf and
 # wgf_runtime modules, and daslang whole
 function(wgf_daslang_compiler_host target)
-    add_executable(${target} "${wgf_daslang_host}/main.cpp" "${wgf_daslang_root}/binding/module_wgf.cpp"
-        "${wgf_daslang_host}/module_runtime.cpp")
+    add_executable(${target} "${wgf_daslang_host}/main.cpp" "${wgf_daslang_host}/module_runtime.cpp")
+    wgf_daslang_with_compiler(${target})
+endfunction()
+
+# <target> built with the wgf module and linked with libwgf and daslang whole, compiler and all
+function(wgf_daslang_with_compiler target)
+    target_sources(${target} PRIVATE "${wgf_daslang_root}/binding/module_wgf.cpp")
     wgf_daslang_settings(${target})
     if(EMSCRIPTEN)
         set(lib "${DASLANG_DIR}/web/output/lib")

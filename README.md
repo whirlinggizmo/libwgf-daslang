@@ -15,7 +15,8 @@ reload while developing and a standalone release with no compiler in it.
   `tools/stage_variant.py`. Its `share/wgf/api.json` must be the one `binding/` was made from;
   the build stops, saying what to run, when it isn't.
 
-`binding/api.json` names the libwgf this targets (its `version` and `headers_digest`).
+`binding/api.json` names the libwgf this targets: its `version`, and `api_digest`, the
+fingerprint of everything bindable in it, which the build compares with the staged one.
 
 ## An app
 
@@ -28,7 +29,7 @@ include(<libwgf-daslang>/host/wgf_daslang.cmake)
 wgf_daslang_app(my_app SCRIPTS scripts)
 ```
 
-`examples/hello/` is one.
+`examples/hello/` is one, and `template/` is the same app set up to be copied out and renamed.
 
 - **Natively** (`cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release`):
   `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each
@@ -68,8 +69,8 @@ python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-he
 
 The first says `binding/` is what `binding/api.json` makes; CI runs it. The second needs a
 daslang tree and a headless libwgf: it checks the staged `api.json` is the binding's, builds the
-test host (`test/`) and runs its script, and builds `examples/hello` and runs its dev host and its
-release for 30 headless frames each.
+test host (`test/`) and runs its script, and builds `examples/hello` and `template/` and runs each
+one's dev host and release for 30 headless frames. Every build is CMake's.
 
 ## Layout
 
@@ -80,3 +81,4 @@ release for 30 headless frames each.
 | `tools/` | `dasbinding.py` (the generator), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |
 | `examples/` | `hello` |
+| `template/` | `hellowgf`, an app to copy and rename |
