@@ -83,7 +83,7 @@ class DasError(Exception):
     pass
 
 
-FORMAT = 1  # the libwgf-api.json format this reads (libwgf bumps it when the shape changes)
+FORMAT = 2  # the libwgf-api.json format this reads (libwgf bumps it when the shape changes)
 
 
 class Record:
