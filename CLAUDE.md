@@ -34,5 +34,11 @@ The generator binds only functions marked exported and not static.
 ## Conventions
 
 - Tooling is Python (stdlib), builds are CMake. No shell scripts, no Makefiles.
+- Every tool works on Windows, macOS, and Linux: no hard-coded path separators, files read
+  and written as UTF-8 with LF, nothing assumed beyond Python and the build's compilers.
+- Python, not daslang: libwgf's rule is a binding's tools in its own language, relaxed here.
+  CI runs only `dasbinding.py --check` and has no daslang; tools in daslang would make CI
+  build or download one just for tooling. Revisit when CI needs daslang anyway (when it
+  starts building apps), and port the tools then.
 - Commits carry no attribution lines. Pushing to `main` here is allowed without asking.
 - `tools/check.py` builds into `build/check`; delete `build/` and `__pycache__/` when done.
