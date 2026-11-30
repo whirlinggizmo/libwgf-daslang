@@ -64,7 +64,7 @@ function(wgf_daslang_check_libwgf name)
         message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/api.json: a libwgf older than libwgf-daslang")
     endif()
     wgf_daslang_api_digest("${staged}" staged_digest)
-    wgf_daslang_api_digest("${wgf_daslang_root}/binding/api.json" binding_digest)
+    wgf_daslang_api_digest("${wgf_daslang_root}/binding/libwgf.json" binding_digest)
     if(NOT staged_digest STREQUAL binding_digest)
         message(FATAL_ERROR "${name}: the staged libwgf's API (${staged_digest}) isn't the binding's "
             "(${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")

@@ -2,7 +2,7 @@
 
     tools/check.py --daslang <tree> --wgf <variant> [--only STEP]
 
-  generated  binding/ is what binding/api.json makes (tools/dasbinding.py --check), and the
+  generated  binding/ is what binding/libwgf.json makes (tools/dasbinding.py --check), and the
              staged libwgf's api.json is that one
   binding    the test host (test/, built by CMake with the generated module against the
              variant and daslang's DLL build), and its test (test/test.das) run
@@ -53,7 +53,7 @@ def step_generated(das, wgf):
     staged = wgf / 'share' / 'wgf' / 'api.json'
     if not staged.exists():
         return show('generated (staged api.json)', False, f'{staged}: missing: a libwgf older than libwgf-daslang')
-    mine, theirs = api_digest(ROOT / 'binding' / 'api.json'), api_digest(staged)
+    mine, theirs = api_digest(ROOT / 'binding' / 'libwgf.json'), api_digest(staged)
     return show('generated (staged api.json)', mine == theirs,
                 f'binding/ is API {mine}, {wgf} is API {theirs}: tools/dasbinding.py --from {wgf}')
 

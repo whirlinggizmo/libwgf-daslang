@@ -5,5 +5,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: the binding is what binding/api.json makes
+      - name: the binding is what binding/libwgf.json makes
         run: python3 tools/dasbinding.py --check
