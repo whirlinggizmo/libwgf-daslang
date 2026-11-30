@@ -19,8 +19,9 @@
 #   DASLANG_DIR    a built daslang tree (required): natively its lib/ (the DLL build), for the
 #                  web its web/output/lib (daslang's web/ build)
 #   WGF_OUT        a staged libwgf variant (required): its lib/libwgf.a, include/, and
-#                  share/wgf/ (api.json, and wgf_page.html for the web). Its api.json must be
-#                  the one binding/ was made from; tools/dasbinding.py --from moves the binding
+#                  share/wgf/: api.json, cmake/wgf_app.cmake (wgf_link_libwgf, how to link
+#                  libwgf), and wgf_page.html for the web. Its api.json must be the one
+#                  binding/ was made from; tools/dasbinding.py --from moves the binding
 #   WGF_HEADLESS   WGF_OUT is a headless variant: no window or GPU (the binding's test)
 # A program that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
 # release links only wgf_aot.h's inline wrappers, and so only the calls its scripts make.
@@ -71,6 +72,11 @@ function(wgf_daslang_check_libwgf name)
     if(EMSCRIPTEN AND NOT EXISTS "${WGF_OUT}/share/wgf/wgf_page.html")
         message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than the add-on")
     endif()
+    if(NOT EXISTS "${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/cmake/wgf_app.cmake: a libwgf older than the add-on")
+    endif()
+    # libwgf's own link knowledge: wgf_link_libwgf(<target>), its archive and what it needs from the system
+    include("${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
 endfunction()
 
 # the settings every target shares, which must match how the daslang tree was built
@@ -95,20 +101,6 @@ function(wgf_daslang_settings target)
         "${DASLANG_DIR}/include" "${gen_include}" "${DASLANG_DIR}/3rdparty/fmt/include" "${WGF_OUT}/include")
 endfunction()
 
-# what libwgf needs from the system natively
-function(wgf_daslang_system target)
-    if(WGF_HEADLESS)
-        find_package(Threads REQUIRED)
-        target_link_libraries(${target} PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
-    else()
-        find_package(X11 REQUIRED)
-        find_package(OpenGL REQUIRED)
-        find_package(Threads REQUIRED)
-        target_link_libraries(${target} PRIVATE X11::X11 X11::Xi X11::Xcursor X11::Xrandr OpenGL::GL
-            Threads::Threads m asound ${CMAKE_DL_LIBS})
-    endif()
-endfunction()
-
 # a host with the compiler in it (the dev host, or the generator): libwgf, the wgf and
 # wgf_runtime modules, and daslang whole
 function(wgf_daslang_compiler_host target)
@@ -121,15 +113,17 @@ function(wgf_daslang_with_compiler target)
     target_sources(${target} PRIVATE "${wgf_daslang_root}/binding/module_wgf.cpp")
     wgf_daslang_settings(${target})
     if(EMSCRIPTEN)
+        # not wgf_link_libwgf: its release flags (Closure, a browser's environments alone) are a
+        # page's, and these are the dev page, which keeps FS, and the generator, which runs on node
         set(lib "${DASLANG_DIR}/web/output/lib")
         target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${lib}/liblibDaScript.a"
             "${lib}/liblibDaScript_runtime.a" "${lib}/liblibUriParser.a")
     else()
         target_compile_definitions(${target} PRIVATE DAS_ENABLE_DLL=1 DAS_MOD_EXPORTS SIZE_OF_VOID_P=8)
-        target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${DASLANG_DIR}/lib/liblibDaScriptDyn.so"
+        wgf_link_libwgf(${target})
+        target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/liblibDaScriptDyn.so"
             "${DASLANG_DIR}/lib/liblibDaScriptDyn_runtime.so")
         set_target_properties(${target} PROPERTIES BUILD_RPATH "${DASLANG_DIR}/lib")
-        wgf_daslang_system(${target})
     endif()
 endfunction()
 
@@ -141,11 +135,12 @@ function(wgf_daslang_release name target runtime dir)
     # context calls libwgf directly or through wgf_aot.h's inline wrappers
     add_executable(${target} "${wgf_daslang_host}/release_main.cpp" "${wgf_daslang_host}/module_runtime.cpp"
         "${ctx}/main.das.cpp")
+    wgf_link_libwgf(${target})  # first: the settings' web stack size, daslang's, comes after its own
     wgf_daslang_settings(${target})
     target_include_directories(${target} PRIVATE "${ctx}")
     set_source_files_properties("${ctx}/main.das.cpp" PROPERTIES COMPILE_OPTIONS "${wgf_daslang_quiet}")
     if(EMSCRIPTEN)
-        target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${DASLANG_DIR}/web/output/lib/${runtime}")
+        target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/web/output/lib/${runtime}")
         target_link_options(${target} PRIVATE -sEXPORTED_RUNTIME_METHODS=stackSave,stackRestore
             -Oz --closure=1)  # shipping: the final link for size, the JS loader minified
         set(release "${CMAKE_CURRENT_BINARY_DIR}/${dir}")
@@ -154,8 +149,7 @@ function(wgf_daslang_release name target runtime dir)
         configure_file("${WGF_OUT}/share/wgf/wgf_page.html" "${release}/index.html" @ONLY)
     else()
         target_compile_definitions(${target} PRIVATE SIZE_OF_VOID_P=8)  # daslang's static runtime
-        target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${DASLANG_DIR}/lib/${runtime}")
-        wgf_daslang_system(${target})
+        target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/${runtime}")
         add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_STRIP} "$<TARGET_FILE:${target}>"
             COMMENT "${name}: strip the release" VERBATIM)
     endif()
