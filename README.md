@@ -2,13 +2,15 @@
 
 [daslang](https://daslang.io/) on [libwgf](https://github.com/whirlinggizmo/libwgf): libwgf's C
 API as a daslang module (`require wgf`), and a host that runs a daslang app on it, with hot
-reload while developing and a standalone release with no compiler in it.
+reload while developing and a standalone release with no compiler in it. It is the binding
+between the two: neither daslang nor libwgf knows the other, and everything that needs both
+is here.
 
 ## What it needs
 
 - **A built daslang tree** (`DASLANG_DIR`), from the `patched` branch of
   [robknopf/daScript](https://github.com/robknopf/daScript): upstream daslang plus what this
-  add-on relies on (a standalone context registers modules only when it needs them, and the
+  binding relies on (a standalone context registers modules only when it needs them, and the
   web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
   which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
 - **A staged libwgf variant** (`WGF_OUT`): libwgf's `out/<platform>/<variant>`, made by its

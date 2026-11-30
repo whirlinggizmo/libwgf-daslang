@@ -8,7 +8,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(hellowgf CXX)
 
-# inside libwgf-daslang, the add-on is this folder's parent; a copy elsewhere names it
+# inside libwgf-daslang, it is this folder's parent; a copy elsewhere names it
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../host/wgf_daslang.cmake")
     get_filename_component(wgf_daslang_default "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 else()

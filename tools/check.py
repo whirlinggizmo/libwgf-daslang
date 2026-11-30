@@ -1,4 +1,4 @@
-"""The add-on's checks, each against a built daslang tree and a staged, headless libwgf:
+"""libwgf-daslang's checks, each against a built daslang tree and a staged, headless libwgf:
 
     tools/check.py --daslang <tree> --wgf <variant> [--only STEP]
 
@@ -52,7 +52,7 @@ def step_generated(das, wgf):
         return False
     staged = wgf / 'share' / 'wgf' / 'api.json'
     if not staged.exists():
-        return show('generated (staged api.json)', False, f'{staged}: missing: a libwgf older than the add-on')
+        return show('generated (staged api.json)', False, f'{staged}: missing: a libwgf older than libwgf-daslang')
     mine, theirs = api_digest(ROOT / 'binding' / 'api.json'), api_digest(staged)
     return show('generated (staged api.json)', mine == theirs,
                 f'binding/ is API {mine}, {wgf} is API {theirs}: tools/dasbinding.py --from {wgf}')

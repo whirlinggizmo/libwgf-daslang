@@ -27,7 +27,7 @@
 # release links only wgf_aot.h's inline wrappers, and so only the calls its scripts make.
 
 set(wgf_daslang_host "${CMAKE_CURRENT_LIST_DIR}")  # this folder: inside the function, the list dir is the caller's
-get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)  # the add-on
+get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)  # libwgf-daslang
 # generated C++ declares what it may not use
 set(wgf_daslang_quiet "-Wno-unused-parameter;-Wno-unused-variable;-Wno-unused-but-set-variable;-Wno-unused-function")
 
@@ -61,7 +61,7 @@ function(wgf_daslang_check_libwgf name)
     endif()
     set(staged "${WGF_OUT}/share/wgf/api.json")
     if(NOT EXISTS "${staged}")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/api.json: a libwgf older than the add-on")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/api.json: a libwgf older than libwgf-daslang")
     endif()
     wgf_daslang_api_digest("${staged}" staged_digest)
     wgf_daslang_api_digest("${wgf_daslang_root}/binding/api.json" binding_digest)
@@ -70,10 +70,10 @@ function(wgf_daslang_check_libwgf name)
             "(${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")
     endif()
     if(EMSCRIPTEN AND NOT EXISTS "${WGF_OUT}/share/wgf/wgf_page.html")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than the add-on")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than libwgf-daslang")
     endif()
     if(NOT EXISTS "${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/cmake/wgf_app.cmake: a libwgf older than the add-on")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/cmake/wgf_app.cmake: a libwgf older than libwgf-daslang")
     endif()
     # libwgf's own link knowledge: wgf_link_libwgf(<target>), its archive and what it needs from the system
     include("${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
