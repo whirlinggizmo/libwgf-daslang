@@ -19,8 +19,8 @@
 #   DASLANG_DIR    a built daslang tree (required): natively its lib/ (the DLL build), for the
 #                  web its web/output/lib (daslang's web/ build)
 #   WGF_OUT        a staged libwgf variant (required): its lib/libwgf.a, include/, and
-#                  share/wgf/: api.json, cmake/wgf_app.cmake (wgf_link_libwgf, how to link
-#                  libwgf), and wgf_page.html for the web. Its api.json must be the one
+#                  share/wgf/: libwgf-api.json, cmake/wgf_app.cmake (wgf_link_libwgf, how to link
+#                  libwgf), and wgf_page.html for the web. Its libwgf-api.json must be the one
 #                  binding/ was made from; tools/dasbinding.py --from moves the binding
 #   WGF_HEADLESS   WGF_OUT is a headless variant: no window or GPU (the binding's test)
 # A program that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
@@ -44,7 +44,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# the api_digest an api.json records (of everything bindable, docs left out): on its first lines
+# the api_digest an libwgf-api.json records (of everything bindable, docs left out): on its first lines
 function(wgf_daslang_api_digest file out)
     file(STRINGS "${file}" line LIMIT_INPUT 1024 REGEX "\"api_digest\"")
     string(REGEX MATCH "\"api_digest\": *\"([0-9a-f]+)\"" found "${line}")
@@ -59,9 +59,9 @@ function(wgf_daslang_check_libwgf name)
     if(NOT EXISTS "${WGF_OUT}/lib/libwgf.a")
         message(FATAL_ERROR "${name}: no staged libwgf in ${WGF_OUT}: stage it with libwgf's tools/stage_variant.py")
     endif()
-    set(staged "${WGF_OUT}/share/wgf/api.json")
+    set(staged "${WGF_OUT}/share/wgf/libwgf-api.json")
     if(NOT EXISTS "${staged}")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/api.json: a libwgf older than libwgf-daslang")
+        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/libwgf-api.json: a libwgf older than libwgf-daslang")
     endif()
     wgf_daslang_api_digest("${staged}" staged_digest)
     wgf_daslang_api_digest("${wgf_daslang_root}/binding/libwgf-api.json" binding_digest)

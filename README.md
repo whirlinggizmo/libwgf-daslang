@@ -14,7 +14,7 @@ is here.
   web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
   which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
 - **A staged libwgf variant** (`WGF_OUT`): libwgf's `out/<platform>/<variant>`, made by its
-  `tools/stage_variant.py`. Its `share/wgf/api.json` must be the one `binding/` was made from;
+  `tools/stage_variant.py`. Its `share/wgf/libwgf-api.json` must be the one `binding/` was made from;
   the build stops, saying what to run, when it isn't.
 
 `binding/libwgf-api.json` names the libwgf this targets: its `version`, and `api_digest`, the
@@ -58,7 +58,7 @@ callbacks that call the script.
 python3 tools/dasbinding.py --from <libwgf>/out/<platform>/<variant>
 ```
 
-takes that variant's `share/wgf/api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
+takes that variant's `share/wgf/libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
 the diff of `binding/libwgf-api.json` is libwgf's API change. `binding/README.md` says how each type
 crosses and which calls aren't bound.
 
@@ -70,7 +70,7 @@ python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-he
 ```
 
 The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a
-daslang tree and a headless libwgf: it checks the staged `api.json` is the binding's, builds the
+daslang tree and a headless libwgf: it checks the staged `libwgf-api.json` is the binding's, builds the
 test host (`test/`) and runs its script, and builds `examples/hello` and `template/` and runs each
 one's dev host and release for 30 headless frames. Every build is CMake's.
 
@@ -78,7 +78,7 @@ one's dev host and release for 30 headless frames. Every build is CMake's.
 
 | path | what |
 |---|---|
-| `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a staged `share/wgf/api.json`) |
+| `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a staged `share/wgf/libwgf-api.json`) |
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
 | `tools/` | `dasbinding.py` (the generator), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |

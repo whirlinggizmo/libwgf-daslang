@@ -35,7 +35,7 @@ Each falls back to the environment variable of its name.
 - **`DASLANG_DIR`:** a built daslang tree, from the `patched` branch of robknopf/daScript.
   Natively its `lib/`; for the web, its `web/` build (`web/output/lib`).
 - **`WGF_OUT`:** a staged libwgf variant (libwgf's `out/<platform>/<variant>`), whose
-  `share/wgf/api.json` is the one libwgf-daslang's binding was made from; the build stops, saying
+  `share/wgf/libwgf-api.json` is the one libwgf-daslang's binding was made from; the build stops, saying
   what to run, when it isn't. Run libwgf's `tools/stage_variant.py` after pulling it.
 - **`WGF_DASLANG_DIR`:** a libwgf-daslang checkout. Inside libwgf-daslang it's this folder's
   parent; a copy elsewhere names it.

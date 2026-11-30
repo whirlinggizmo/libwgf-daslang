@@ -1,9 +1,9 @@
 """The daslang binding: libwgf's C API as a daslang module, `require wgf`, written into binding/
-from binding/libwgf-api.json, the API a staged libwgf describes (share/wgf/api.json). Standard library
+from binding/libwgf-api.json, the API a staged libwgf describes (share/wgf/libwgf-api.json). Standard library
 only: no clang and none of libwgf's tools.
 
     tools/dasbinding.py                 regenerate binding/ from binding/libwgf-api.json
-    tools/dasbinding.py --from <path>   take a staged libwgf's api.json (<path> is the variant, or
+    tools/dasbinding.py --from <path>   take a staged libwgf's libwgf-api.json (<path> is the variant, or
                                         the file), then regenerate: how the binding moves to a
                                         new libwgf
     tools/dasbinding.py --check         binding/ is what binding/libwgf-api.json makes, or exit 1
@@ -83,23 +83,23 @@ class DasError(Exception):
     pass
 
 
-FORMAT = 1  # the api.json format this reads (libwgf bumps it when the shape changes)
+FORMAT = 1  # the libwgf-api.json format this reads (libwgf bumps it when the shape changes)
 
 
 class Record:
-    """An api.json entry, its fields as attributes."""
+    """An libwgf-api.json entry, its fields as attributes."""
 
     def __init__(self, **fields):
         self.__dict__.update(fields)
 
 
 def load(path):
-    """libwgf's api.json as the model write() takes: its exported calls. It lists a header's static
+    """libwgf's libwgf-api.json as the model write() takes: its exported calls. It lists a header's static
     inline functions too (marked), which a binding with the headers could declare; this one binds
     what libwgf.a exports."""
     data = json.loads(Path(path).read_text())
     if data.get('format') != FORMAT:
-        raise DasError(f'{path}: api.json format {data.get("format")}; this generator reads format {FORMAT}')
+        raise DasError(f'{path}: libwgf-api.json format {data.get("format")}; this generator reads format {FORMAT}')
     functions = {}
     for fn in data['functions']:
         if not fn.get('exported', True) or fn.get('static', False):
@@ -395,14 +395,14 @@ def main():
     import shutil
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--from', dest='source', metavar='PATH',
-                    help='a staged libwgf variant, or its api.json, to take before regenerating')
+                    help='a staged libwgf variant, or its libwgf-api.json, to take before regenerating')
     ap.add_argument('--check', action='store_true', help='check binding/ against binding/libwgf-api.json; write nothing')
     args = ap.parse_args()
     try:
         if args.source:
             source = Path(args.source)
             if source.is_dir():
-                source = source / 'share' / 'wgf' / 'api.json'
+                source = source / 'share' / 'wgf' / 'libwgf-api.json'
             load(source)  # refuse a format this can't read before replacing anything
             if args.check:
                 raise DasError('--from and --check: check binding/libwgf-api.json, or take a new one')
