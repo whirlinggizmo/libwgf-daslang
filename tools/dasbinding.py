@@ -97,7 +97,7 @@ def load(path):
     """libwgf's libwgf-api.json as the model write() takes: its exported calls. It lists a header's static
     inline functions too (marked), which a binding with the headers could declare; this one binds
     what libwgf.a exports."""
-    data = json.loads(Path(path).read_text())
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
     if data.get('format') != FORMAT:
         raise DasError(f'{path}: libwgf-api.json format {data.get("format")}; this generator reads format {FORMAT}')
     functions = {}
@@ -411,7 +411,7 @@ def main():
         files = write(api, mark(api))
     except (DasError, OSError, KeyError, ValueError) as e:
         raise SystemExit(f'dasbinding.py: {e}')
-    stale = [path for path, text in files.items() if not path.exists() or path.read_text() != text]
+    stale = [path for path, text in files.items() if not path.exists() or path.read_text(encoding='utf-8') != text]
     if args.check:
         for path in stale:
             print(f'dasbinding.py: {path.relative_to(ROOT)} is stale: run tools/dasbinding.py')
@@ -419,7 +419,7 @@ def main():
               f'(libwgf {api.version}, API {api.digest})')
         return 1 if stale else 0
     for path in stale:
-        path.write_text(files[path])
+        path.write_text(files[path], encoding='utf-8', newline='')
     print(f'dasbinding.py: libwgf {api.version} (API {api.digest}): {len(stale)} file(s) written')
     return 0
 
