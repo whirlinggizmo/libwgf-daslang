@@ -1,10 +1,10 @@
 """The daslang binding: libwgf's C API as a daslang module, `require wgf`, written into binding/
-from binding/libwgf-api.json, the API a staged libwgf describes (share/wgf/libwgf-api.json). Standard library
+from binding/libwgf-api.json, the API a libwgf describes (<WGF_HOME>/libwgf-api.json). Standard library
 only: no clang and none of libwgf's tools.
 
     tools/dasbinding.py                 regenerate binding/ from binding/libwgf-api.json
-    tools/dasbinding.py --from <path>   take a staged libwgf's libwgf-api.json (<path> is the variant, or
-                                        the file), then regenerate: how the binding moves to a
+    tools/dasbinding.py --from <path>   take a libwgf's libwgf-api.json (<path> is the libwgf, a
+                                        WGF_HOME, or the file), then regenerate: how the binding moves to a
                                         new libwgf
     tools/dasbinding.py --check         binding/ is what binding/libwgf-api.json makes, or exit 1
 
@@ -395,14 +395,14 @@ def main():
     import shutil
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--from', dest='source', metavar='PATH',
-                    help='a staged libwgf variant, or its libwgf-api.json, to take before regenerating')
+                    help='a libwgf (a WGF_HOME), or its libwgf-api.json, to take before regenerating')
     ap.add_argument('--check', action='store_true', help='check binding/ against binding/libwgf-api.json; write nothing')
     args = ap.parse_args()
     try:
         if args.source:
             source = Path(args.source)
             if source.is_dir():
-                source = source / 'share' / 'wgf' / 'libwgf-api.json'
+                source = source / 'libwgf-api.json'
             load(source)  # refuse a format this can't read before replacing anything
             if args.check:
                 raise DasError('--from and --check: check binding/libwgf-api.json, or take a new one')

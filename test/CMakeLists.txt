@@ -1,5 +1,5 @@
 # The binding's test host (tools/check.py): main.cpp and the generated module, built against a
-# daslang tree (DASLANG_DIR) and a staged libwgf (WGF_OUT), and run as
+# daslang tree (DASLANG_DIR) and the libwgf WGF_HOME names, and run as
 #   wgf_binding_test <daslang tree> test.das
 cmake_minimum_required(VERSION 3.16)
 project(wgf_binding_test CXX)

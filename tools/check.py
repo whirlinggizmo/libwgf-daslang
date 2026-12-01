@@ -1,9 +1,9 @@
-"""libwgf-daslang's checks, each against a built daslang tree and a staged, headless libwgf:
+"""libwgf-daslang's checks, each against a built daslang tree and a libwgf's headless variant:
 
-    tools/check.py --daslang <tree> --wgf <variant> [--only STEP]
+    tools/check.py --daslang <tree> --wgf <libwgf> [--debug] [--only STEP]
 
   generated  binding/ is what binding/libwgf-api.json makes (tools/dasbinding.py --check), and the
-             staged libwgf's libwgf-api.json is that one
+             libwgf's libwgf-api.json is that one
   binding    the test host (test/, built by CMake with the generated module against the
              variant and daslang's DLL build), and its test (test/test.das) run
   hello      examples/hello built by host/wgf_daslang.cmake, and its dev host (every function
@@ -12,10 +12,12 @@
              build/check/newapp) and checked the same way
   asteroids  examples/asteroids built the same way, and its playthrough (autopilot/) flown
              on its dev host and its release: every expectation must hold
+Each app's build must also put libwgf's notices beside its programs (libwgf-THIRD_PARTY_NOTICES.md).
 
---daslang defaults to $DASLANG_DIR and --wgf to $WGF_OUT. --wgf names a headless variant
-(libwgf's out/linux-x64/debug-headless): the checks open no window. Linux only for now.
-Every build is CMake's, into build/check/. Standard library only.
+--daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's out/), to
+$WGF_HOME. The builds are Release and link its lib/linux-x64/release-headless, or with --debug are
+Debug and link debug-headless: the checks open no window. Linux only for now. Every build is
+CMake's, into build/check/. Standard library only.
 """
 import argparse
 import os
@@ -29,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build' / 'check'
 STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids')
 TAIL = 30  # lines of a failure's output shown
+CONFIG = 'Release'  # the builds' CMAKE_BUILD_TYPE (--debug: Debug)
 
 
 def show(name, ok, output=''):
@@ -54,26 +57,27 @@ def step_generated(das, wgf):
     done = run([sys.executable, ROOT / 'tools' / 'dasbinding.py', '--check'])
     if not show('generated (binding/)', done.returncode == 0, done.stdout):
         return False
-    staged = wgf / 'share' / 'wgf' / 'libwgf-api.json'
+    staged = wgf / 'libwgf-api.json'
     if not staged.exists():
-        return show('generated (staged libwgf-api.json)', False, f'{staged}: missing: a libwgf older than libwgf-daslang')
+        return show("generated (the libwgf's libwgf-api.json)", False, f'{staged}: missing')
     mine, theirs = api_digest(ROOT / 'binding' / 'libwgf-api.json'), api_digest(staged)
-    return show('generated (staged libwgf-api.json)', mine == theirs,
+    return show("generated (the libwgf's libwgf-api.json)", mine == theirs,
                 f'binding/ is API {mine}, {wgf} is API {theirs}: tools/dasbinding.py --from {wgf}')
 
 
 def build(name, source, das, wgf):
-    """`source` configured and built by CMake into build/check/<name>, headless; its build folder,
-    or None when that failed (said)."""
+    """`source` configured and built by CMake into build/check/<name>, headless, against the libwgf
+    `wgf` (WGF_HOME); its build folder, or None when that failed (said)."""
     cmake = shutil.which('cmake')
     if cmake is None:
         show(name, False, 'no cmake on PATH')
         return None
     folder = WORK / name
-    configure = [cmake, '-S', source, '-B', folder, f'-DDASLANG_DIR={das}', f'-DWGF_OUT={wgf}',
+    configure = [cmake, '-S', source, '-B', folder, f'-DDASLANG_DIR={das}', f'-DCMAKE_BUILD_TYPE={CONFIG}',
                  '-DWGF_HEADLESS=ON'] + (['-G', 'Ninja'] if shutil.which('ninja') else [])
+    env = dict(os.environ, WGF_HOME=str(wgf))
     for args in (configure, [cmake, '--build', folder]):
-        done = run(args)
+        done = run(args, env=env)
         if done.returncode != 0:
             show(f'{name} (built)', False, done.stdout)
             return None
@@ -104,7 +108,8 @@ def run_app(name, source, program, das, wgf, autopilot=None):
         env = dict(os.environ, LIBWGF_AUTOPILOT=str(autopilot))
     else:
         env = dict(os.environ, LIBWGF_HEADLESS_FRAMES='30')
-    passed = True
+    notices = folder / 'libwgf-THIRD_PARTY_NOTICES.md'
+    passed = show(f'{name} (libwgf\'s notices)', notices.exists(), f'{notices}: missing')
     for exe, dev in ((program, True), (f'{program}_release', False)):
         ran = run([folder / exe], cwd=folder, env=env, timeout=300)
         ok = (ran.returncode == 0 and 'exception' not in ran.stdout and (not dev or all_aot(ran.stdout))
@@ -134,16 +139,21 @@ def step_asteroids(das, wgf):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
-    ap.add_argument('--wgf', default=os.environ.get('WGF_OUT'), help='a staged, headless libwgf variant')
+    ap.add_argument('--wgf', default=os.environ.get('WGF_HOME'), help='a libwgf: unpacked, or a checkout\'s out/')
+    ap.add_argument('--debug', action='store_true', help='Debug builds, linking debug-headless (not release-headless)')
     ap.add_argument('--only', choices=STEPS, action='append', help='run only this step (repeatable)')
     args = ap.parse_args()
     if not args.daslang or not args.wgf:
-        ap.error('name a daslang tree (--daslang or DASLANG_DIR) and a staged libwgf (--wgf or WGF_OUT)')
+        ap.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     das, wgf = Path(args.daslang).resolve(), Path(args.wgf).resolve()
     if not (das / 'lib' / 'liblibDaScriptDyn.so').exists():
         ap.error(f'no built daslang in {das} (lib/liblibDaScriptDyn.so)')
-    if not (wgf / 'lib' / 'libwgf.a').exists():
-        ap.error(f'no staged libwgf in {wgf} (lib/libwgf.a)')
+    global CONFIG
+    CONFIG = 'Debug' if args.debug else 'Release'
+    variant = 'debug-headless' if args.debug else 'release-headless'
+    if not (wgf / 'lib' / 'linux-x64' / variant / 'libwgf.a').exists():
+        ap.error(f'no libwgf linux-x64-{variant} in {wgf} (lib/linux-x64/{variant}/libwgf.a): from a checkout, '
+                 f'libwgf\'s tools/stage_variant.py linux-x64-{variant}')
     if not sys.platform.startswith('linux'):
         ap.error('Linux only for now')
     steps = {'generated': step_generated, 'binding': step_binding, 'hello': step_hello, 'template': step_template,

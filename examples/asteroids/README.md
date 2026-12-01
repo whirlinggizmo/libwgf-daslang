@@ -1,6 +1,6 @@
 # Asteroids
 
-libwgf's Asteroids (its `games/asteroids`, in Haxe) in daslang, on the C API, with hot reload:
+libwgf's Asteroids (its `games/asteroids`) in daslang, on the C API, with hot reload:
 save a script while it plays and the running game switches to it, its world and its state
 kept. libwgf-zenc's `examples/asteroids` is the same port in Zen C.
 
@@ -8,7 +8,8 @@ Turn with Left and Right (or A and D), thrust with Up (W), fire with Space; a ga
 A ship every 10,000 points.
 
 ```sh
-cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release
+export WGF_HOME=<libwgf>/out    # or an unpacked libwgf
+cmake -B build -DDASLANG_DIR=<daslang>
 cmake --build build
 build/asteroids                 # dev: edit scripts/ while it plays, and it reloads
 build/asteroids_release         # release: the scripts as a standalone context
@@ -19,7 +20,7 @@ The web build is `../../README.md`'s; its pages are `build-web/web/` and
 `build-web/web-release/`, each with the assets beside it.
 
 - `scripts/main.das`: the game. The ecs moves, wraps, ages, and overlaps everything (the
-  scene's prefabs); the script sets intent and keeps the score. Where the Haxe game has
+  scene's prefabs); the script sets intent and keeps the score. Where libwgf's game has
   behavior classes its runtime drives, `take_events()` takes the world's events each tick and
   calls the ship's and the rocks' functions.
 - `scripts/sounds.das`: the sounds, a few voices of each.

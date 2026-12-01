@@ -2,8 +2,9 @@
 # are <dir>, with <dir>/main.das the program (the entry points the host calls: configure, init,
 # tick, frame, shutdown, before_reload; frame required). ASSETS: the app's files, copied beside
 # its programs at each build (assets/ in the build folder natively, and in web/ and
-# web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. An app's
-# CMakeLists.txt includes this file and calls it once. Natively it builds:
+# web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. Beside them
+# too, at each build, libwgf's THIRD_PARTY_NOTICES.md as libwgf-THIRD_PARTY_NOTICES.md, which a
+# program ships. An app's CMakeLists.txt includes this file and calls it once. Natively it builds:
 #   <name>          the dev host: compiles the scripts at start, hot-reloads them as they
 #                   change, the AOT C++ of each compiled in (WGF_DASLANG_AOT)
 #   <name>_release  the scripts as a standalone daslang context: no compiler, no .das files
@@ -20,11 +21,13 @@
 # Settings:
 #   DASLANG_DIR    a built daslang tree (required): natively its lib/ (the DLL build), for the
 #                  web its web/output/lib (daslang's web/ build)
-#   WGF_OUT        a staged libwgf variant (required): its lib/libwgf.a, include/, and
-#                  share/wgf/: libwgf-api.json, cmake/wgf_app.cmake (wgf_link_libwgf, how to link
-#                  libwgf), and wgf_page.html for the web. Its libwgf-api.json must be the one
-#                  binding/ was made from; tools/dasbinding.py --from moves the binding
-#   WGF_HEADLESS   WGF_OUT is a headless variant: no window or GPU (the binding's test)
+#   WGF_HOME       an environment variable (required): a libwgf, unpacked or a checkout's out/.
+#                  Read at the first configure and kept in the cache, so a build folder stays on
+#                  the libwgf it was made with. Its cmake/wgf_app.cmake (wgf_link_libwgf) links
+#                  the variant in lib/<platform>/<variant> that the compiler, CMAKE_BUILD_TYPE
+#                  and WGF_HEADLESS pick; web/page.html is the pages'. Its libwgf-api.json must be
+#                  the one binding/ was made from; tools/dasbinding.py --from moves the binding
+#   WGF_HEADLESS   link the headless variant: no window or GPU (the binding's test)
 # A program that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
 # release links only wgf_aot.h's inline wrappers, and so only the calls its scripts make.
 
@@ -34,8 +37,7 @@ get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(wgf_daslang_quiet "-Wno-unused-parameter;-Wno-unused-variable;-Wno-unused-but-set-variable;-Wno-unused-function")
 
 set(DASLANG_DIR "" CACHE PATH "a built daslang tree")
-set(WGF_OUT "" CACHE PATH "a staged libwgf variant")
-option(WGF_HEADLESS "WGF_OUT is a headless variant: no window or GPU" OFF)
+option(WGF_HEADLESS "link the headless variant: no window or GPU" OFF)
 option(WGF_DASLANG_AOT "native: compile the scripts' AOT C++ into the dev host" ON)
 option(WGF_DASLANG_STANDALONE "build <name>_release, the scripts as a standalone context" ON)
 option(WGF_DASLANG_WEB_HOT "web: the dev page takes its scripts from tools/serve_daslang.py" ON)
@@ -46,6 +48,22 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# the libwgf: WGF_HOME, from the environment at the first configure, as libwgf's templates read it
+if(DEFINED ENV{WGF_HOME} AND NOT "$ENV{WGF_HOME}" STREQUAL "")
+    file(TO_CMAKE_PATH "$ENV{WGF_HOME}" wgf_home_set)
+    set(WGF_HOME_USED "${wgf_home_set}" CACHE INTERNAL "The libwgf this build was configured with")
+endif()
+if(NOT WGF_HOME_USED)
+    message(FATAL_ERROR "set WGF_HOME to a libwgf: an unpacked one, or a libwgf checkout's out/")
+endif()
+if(NOT EXISTS "${WGF_HOME_USED}/cmake/wgf_app.cmake")
+    message(FATAL_ERROR "WGF_HOME (${WGF_HOME_USED}) has no cmake/wgf_app.cmake: not a libwgf, or one "
+        "older than its one-tree layout")
+endif()
+# libwgf's own link knowledge, at this file's scope so its functions see its settings:
+# wgf_link_libwgf(<target>), and wgf_home, wgf_lib (the variant's folder), wgf_page
+include("${WGF_HOME_USED}/cmake/wgf_app.cmake")
+
 # the api_digest an libwgf-api.json records (of everything bindable, docs left out): on its first lines
 function(wgf_daslang_api_digest file out)
     file(STRINGS "${file}" line LIMIT_INPUT 1024 REGEX "\"api_digest\"")
@@ -53,32 +71,30 @@ function(wgf_daslang_api_digest file out)
     set(${out} "${CMAKE_MATCH_1}" PARENT_SCOPE)
 endfunction()
 
-# the staged libwgf: built, and the one binding/ was made from
+# WGF_HOME's libwgf: this build's variant staged, and its API the one binding/ was made from
 function(wgf_daslang_check_libwgf name)
-    if(NOT WGF_OUT)
-        message(FATAL_ERROR "${name}: set WGF_OUT to a staged libwgf variant (libwgf's out/<platform>/<variant>)")
+    if(NOT EXISTS "${wgf_lib}/libwgf.a")
+        message(FATAL_ERROR "${name}: no libwgf ${wgf_platform}-${wgf_variant} in ${wgf_home} (no "
+            "${wgf_lib}/libwgf.a): from a checkout, libwgf's tools/stage_variant.py ${wgf_platform}-${wgf_variant}")
     endif()
-    if(NOT EXISTS "${WGF_OUT}/lib/libwgf.a")
-        message(FATAL_ERROR "${name}: no staged libwgf in ${WGF_OUT}: stage it with libwgf's tools/stage_variant.py")
-    endif()
-    set(staged "${WGF_OUT}/share/wgf/libwgf-api.json")
-    if(NOT EXISTS "${staged}")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/libwgf-api.json: a libwgf older than libwgf-daslang")
-    endif()
-    wgf_daslang_api_digest("${staged}" staged_digest)
+    wgf_daslang_api_digest("${wgf_home}/libwgf-api.json" staged_digest)
     wgf_daslang_api_digest("${wgf_daslang_root}/binding/libwgf-api.json" binding_digest)
     if(NOT staged_digest STREQUAL binding_digest)
-        message(FATAL_ERROR "${name}: the staged libwgf's API (${staged_digest}) isn't the binding's "
-            "(${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${WGF_OUT}")
+        message(FATAL_ERROR "${name}: the libwgf's API (${staged_digest}) isn't the binding's "
+            "(${binding_digest}): run ${wgf_daslang_root}/tools/dasbinding.py --from ${wgf_home}")
     endif()
-    if(EMSCRIPTEN AND NOT EXISTS "${WGF_OUT}/share/wgf/wgf_page.html")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/wgf_page.html: a libwgf older than libwgf-daslang")
-    endif()
-    if(NOT EXISTS "${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
-        message(FATAL_ERROR "${name}: ${WGF_OUT} has no share/wgf/cmake/wgf_app.cmake: a libwgf older than libwgf-daslang")
-    endif()
-    # libwgf's own link knowledge: wgf_link_libwgf(<target>), its archive and what it needs from the system
-    include("${WGF_OUT}/share/wgf/cmake/wgf_app.cmake")
+endfunction()
+
+# libwgf's THIRD_PARTY_NOTICES.md, which a program ships, copied into each of the folders after
+# <name> at each build as libwgf-THIRD_PARTY_NOTICES.md, as wgf_app copies it beside a C program
+function(wgf_daslang_notices name)
+    set(copies)
+    foreach(dir IN LISTS ARGN)
+        list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E make_directory "${dir}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${wgf_home}/THIRD_PARTY_NOTICES.md"
+                "${dir}/libwgf-THIRD_PARTY_NOTICES.md")
+    endforeach()
+    add_custom_target(${name}_notices ALL ${copies} COMMENT "${name}: libwgf's notices" VERBATIM)
 endfunction()
 
 # the settings every target shares, which must match how the daslang tree was built
@@ -100,7 +116,7 @@ function(wgf_daslang_settings target)
         set(gen_include "${DASLANG_DIR}/build/include")
     endif()
     target_include_directories(${target} PRIVATE "${wgf_daslang_host}" "${wgf_daslang_root}/binding"
-        "${DASLANG_DIR}/include" "${gen_include}" "${DASLANG_DIR}/3rdparty/fmt/include" "${WGF_OUT}/include")
+        "${DASLANG_DIR}/include" "${gen_include}" "${DASLANG_DIR}/3rdparty/fmt/include" "${wgf_home}/include")
 endfunction()
 
 # a host with the compiler in it (the dev host, or the generator): libwgf, the wgf and
@@ -118,7 +134,7 @@ function(wgf_daslang_with_compiler target)
         # not wgf_link_libwgf: its release flags (Closure, a browser's environments alone) are a
         # page's, and these are the dev page, which keeps FS, and the generator, which runs on node
         set(lib "${DASLANG_DIR}/web/output/lib")
-        target_link_libraries(${target} PRIVATE "${WGF_OUT}/lib/libwgf.a" "${lib}/liblibDaScript.a"
+        target_link_libraries(${target} PRIVATE "${wgf_lib}/libwgf.a" "${lib}/liblibDaScript.a"
             "${lib}/liblibDaScript_runtime.a" "${lib}/liblibUriParser.a")
     else()
         target_compile_definitions(${target} PRIVATE DAS_ENABLE_DLL=1 DAS_MOD_EXPORTS SIZE_OF_VOID_P=8)
@@ -152,7 +168,7 @@ function(wgf_daslang_release name target runtime dir)
         set(release "${CMAKE_CURRENT_BINARY_DIR}/${dir}")
         set_target_properties(${target} PROPERTIES SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${release}")
         set(WGF_EXAMPLE ${target})
-        configure_file("${WGF_OUT}/share/wgf/wgf_page.html" "${release}/index.html" @ONLY)
+        configure_file("${wgf_page}" "${release}/index.html" @ONLY)
     else()
         target_compile_definitions(${target} PRIVATE SIZE_OF_VOID_P=8)  # daslang's static runtime
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/${runtime}")
@@ -181,17 +197,18 @@ function(wgf_daslang_app name)
         message(FATAL_ERROR "${name}: no ${scripts}/main.das")
     endif()
     file(GLOB_RECURSE script_files CONFIGURE_DEPENDS "${scripts}/*.das")
-    set(page "${WGF_OUT}/share/wgf/wgf_page.html")
+    # where the programs are: the build folder natively, web/ and web-release/ for the web
+    if(EMSCRIPTEN)
+        set(beside "${CMAKE_CURRENT_BINARY_DIR}/web")
+        if(WGF_DASLANG_STANDALONE)
+            list(APPEND beside "${CMAKE_CURRENT_BINARY_DIR}/web-release")
+        endif()
+    else()
+        set(beside "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    wgf_daslang_notices(${name} ${beside})
     if(arg_ASSETS)
         get_filename_component(assets "${arg_ASSETS}" ABSOLUTE)
-        if(EMSCRIPTEN)
-            set(beside "${CMAKE_CURRENT_BINARY_DIR}/web")
-            if(WGF_DASLANG_STANDALONE)
-                list(APPEND beside "${CMAKE_CURRENT_BINARY_DIR}/web-release")
-            endif()
-        else()
-            set(beside "${CMAKE_CURRENT_BINARY_DIR}")
-        endif()
         set(copies)
         foreach(dir IN LISTS beside)
             list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E copy_directory "${assets}" "${dir}/assets")
@@ -221,7 +238,7 @@ function(wgf_daslang_app name)
         set(web "${CMAKE_CURRENT_BINARY_DIR}/web")
         set_target_properties(${name} PROPERTIES SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${web}")
         set(WGF_EXAMPLE ${name})
-        configure_file("${page}" "${web}/index.html" @ONLY)
+        configure_file("${wgf_page}" "${web}/index.html" @ONLY)
     else()
         target_compile_definitions(${name} PRIVATE WGF_DASLANG_SCRIPT="${scripts}/main.das")
         if(WGF_DASLANG_AOT)

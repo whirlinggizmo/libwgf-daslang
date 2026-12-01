@@ -13,12 +13,15 @@ is here.
   binding relies on (a standalone context registers modules only when it needs them, and the
   web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
   which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
-- **A staged libwgf variant** (`WGF_OUT`): libwgf's `out/<platform>/<variant>`, made by its
-  `tools/stage_variant.py`. Its `share/wgf/libwgf-api.json` must be the one `binding/` was made from;
-  the build stops, saying what to run, when it isn't.
+- **A libwgf** (`WGF_HOME`, an environment variable): an unpacked release, or a libwgf
+  checkout's `out/`, staged by its `tools/stage_variant.py`. The build links the variant in its
+  `lib/<platform>/<variant>/` that the compiler, `CMAKE_BUILD_TYPE` (Release by default) and
+  `WGF_HEADLESS` pick, and stops, saying what to run, when that one isn't staged. Its
+  `libwgf-api.json` must be the one `binding/` was made from; the build stops when it isn't.
+  `WGF_HOME` is read at a build folder's first configure and kept in its cache.
 
 `binding/libwgf-api.json` names the libwgf this targets: its `version`, and `api_digest`, the
-fingerprint of everything bindable in it, which the build compares with the staged one.
+fingerprint of everything bindable in it, which the build compares with `WGF_HOME`'s.
 
 ## An app
 
@@ -34,11 +37,14 @@ wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside eac
 `examples/hello/` is one, `examples/asteroids/` a game, and `template/` is the same app set up to be copied out and renamed:
 `python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
-- **Natively** (`cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release`):
+Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its programs, as
+`libwgf-THIRD_PARTY_NOTICES.md`: it credits what libwgf vendors, and a program ships it.
+
+- **Natively** (`cmake -B build -DDASLANG_DIR=<daslang>`, with `WGF_HOME` set):
   `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each
   one's AOT C++ compiled in; `my_app_release` is the scripts as a standalone context, with no
   compiler and no `.das` files, stripped.
-- **For the web** (`emcmake cmake -B build-web -DDASLANG_DIR=... -DWGF_OUT=<libwgf>/out/wasm32/release`):
+- **For the web** (`emcmake cmake -B build-web -DDASLANG_DIR=<daslang>`, with `WGF_HOME` set):
   `build-web/web/` is the dev page, which fetches its scripts from `tools/serve_daslang.py` (run
   from the app's folder) and reloads them as they change; `build-web/web-release/` is the
   standalone context, linked with daslang's size-built runtime and link-time optimized with libwgf.
@@ -59,10 +65,10 @@ callbacks that call the script.
 ## Moving to a new libwgf
 
 ```sh
-python3 tools/dasbinding.py --from <libwgf>/out/<platform>/<variant>
+python3 tools/dasbinding.py --from <libwgf>/out
 ```
 
-takes that variant's `share/wgf/libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
+takes that libwgf's `libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
 the diff of `binding/libwgf-api.json` is libwgf's API change. `binding/README.md` says how each type
 crosses and which calls aren't bound.
 
@@ -70,20 +76,22 @@ crosses and which calls aren't bound.
 
 ```sh
 python3 tools/dasbinding.py --check
-python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out/linux-x64/debug-headless
+python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out      # --debug: Debug, debug-headless
 ```
 
 The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a
-daslang tree and a headless libwgf: it checks the staged `libwgf-api.json` is the binding's, builds the
+daslang tree and a libwgf with `release-headless` staged (`debug-headless` with `--debug`): it
+checks the libwgf's `libwgf-api.json` is the binding's, builds the
 test host (`test/`) and runs its script, and builds `examples/hello` and a copy of `template/` made
 by `tools/new.py`, and runs each one's dev host and release for 30 headless frames, every function
-of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both. Every build is CMake's.
+of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both. Each
+build must put libwgf's notices beside its programs. Every build is CMake's.
 
 ## Layout
 
 | path | what |
 |---|---|
-| `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a staged `share/wgf/libwgf-api.json`) |
+| `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a `<WGF_HOME>/libwgf-api.json`) |
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
 | `tools/` | `dasbinding.py` (the generator), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |

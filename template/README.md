@@ -11,7 +11,8 @@ builds and what the scripts get, and its `binding/README.md` how types cross.
 ## Build and run
 
 ```
-cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/linux-x64/release
+export WGF_HOME=<libwgf>/out    # or an unpacked libwgf
+cmake -B build -DDASLANG_DIR=<daslang>
 cmake --build build
 build/hellowgf                  # dev: edit scripts/ while it runs, and it reloads
 build/hellowgf_release          # release: the scripts as a standalone context
@@ -20,24 +21,31 @@ build/hellowgf_release          # release: the scripts as a standalone context
 For the web:
 
 ```
-emcmake cmake -B build-web -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/wasm32/release
+emcmake cmake -B build-web -DDASLANG_DIR=<daslang>
 cmake --build build-web
 python3 <libwgf-daslang>/tools/serve_daslang.py                              # dev page, with hot reload
 python3 <libwgf-daslang>/tools/serve_daslang.py --site-root build-web/web-release   # release
 ```
+
+Ship `libwgf-THIRD_PARTY_NOTICES.md` with the program: each build copies it beside the programs
+(and into `web/` and `web-release/`). It credits what libwgf vendors.
 
 `serve_daslang.py --help` lists its options. Each falls back to an environment variable, then
 to `.env` (copy `.env.example`), then to its default.
 
 ## What it needs
 
-Each falls back to the environment variable of its name.
+- **`WGF_HOME`**, an environment variable: a libwgf, unpacked or a libwgf checkout's `out/`
+  (after pulling libwgf, run its `tools/stage_variant.py`). The build links its
+  `lib/<platform>/<variant>/` for the compiler and `CMAKE_BUILD_TYPE` (Release by default), and
+  its `libwgf-api.json` must be the one libwgf-daslang's binding was made from; the build stops,
+  saying what to run, when either isn't so. A build folder keeps the `WGF_HOME` it was first
+  configured with.
+
+The next two fall back to the environment variables of their names.
 
 - **`DASLANG_DIR`:** a built daslang tree, from the `patched` branch of robknopf/daScript.
   Natively its `lib/`; for the web, its `web/` build (`web/output/lib`).
-- **`WGF_OUT`:** a staged libwgf variant (libwgf's `out/<platform>/<variant>`), whose
-  `share/wgf/libwgf-api.json` is the one libwgf-daslang's binding was made from; the build stops, saying
-  what to run, when it isn't. Run libwgf's `tools/stage_variant.py` after pulling it.
 - **`WGF_DASLANG_DIR`:** a libwgf-daslang checkout. Inside libwgf-daslang it's this folder's
   parent; `tools/new.py`'s copy names the checkout it came from, and a copy made by hand names it.
 

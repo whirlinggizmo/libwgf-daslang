@@ -55,7 +55,7 @@ def main():
         target.write_text(text, encoding='utf-8', newline='')
     print(f'new.py: {name} made in {dest}. Build it:\n'
           f'  cd {dest}\n'
-          f'  cmake -B build -DDASLANG_DIR=<daslang> -DWGF_OUT=<libwgf>/out/<platform>/<variant>\n'
+          f'  WGF_HOME=<libwgf> cmake -B build -DDASLANG_DIR=<daslang>\n'
           f'  cmake --build build && build/{name}')
     return 0
 
