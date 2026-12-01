@@ -18,7 +18,8 @@ The rules apply to all prose: READMEs, docs, comments, tool and build messages, 
    not "emits nothing"; "doesn't have a window", not "has no window"; "without a compiler",
    not "with no compiler".
 3. **Latinate, not Germanic:** the precise verb for what a call or tool does, not a general
-   Germanic verb used as if the API were a person. "Accepts a path", not "takes a path";
+   Germanic verb used as if the API were a person. This holds in prose about the code too:
+   "the branch this binding requires", not "needs". "Accepts a path", not "takes a path";
    "returns 0", not "gives 0 back"; "requires a window", not "needs a window"; also refuses,
    expects, provides. A Germanic verb stays where it's literal: "takes a second", "draws",
    "loads".
