@@ -97,3 +97,8 @@ build must put libwgf's notices beside its programs. Every build is CMake's.
 | `test/` | the binding's test host and script |
 | `examples/` | `hello`, and `asteroids` (libwgf's game) |
 | `template/` | `hellowgf`, an app to copy and rename |
+
+## License
+
+zlib, as libwgf is: `LICENSE`. A program built with libwgf ships libwgf's notices for what it
+vendors, which each build copies beside it (`libwgf-THIRD_PARTY_NOTICES.md`).
