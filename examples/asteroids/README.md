@@ -8,7 +8,7 @@ Turn with Left and Right (or A and D), thrust with Up (W), fire with Space; a ga
 A ship every 10,000 points.
 
 ```sh
-export WGF_HOME=<libwgf>/out    # or an unpacked libwgf
+export WGF_HOME=<libwgf>/dist    # or an unpacked libwgf
 cmake -B build -DDASLANG_DIR=<daslang>
 cmake --build build
 build/asteroids                 # dev: edit scripts/ while it plays, and it reloads

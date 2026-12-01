@@ -14,7 +14,7 @@ is here.
   web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
   which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
 - **A libwgf** (`WGF_HOME`, an environment variable): an unpacked release, or a libwgf
-  checkout's `out/`, staged by its `tools/stage_variant.py`. The build links the variant in its
+  checkout's `dist/`, staged by its `tools/stage_variant.py`. The build links the variant in its
   `lib/<platform>/<variant>/` that the compiler, `CMAKE_BUILD_TYPE` (Release by default) and
   `WGF_HEADLESS` pick, and stops, saying what to run, when that one isn't staged. Its
   `libwgf-api.json` must be the one `binding/` was made from; the build stops when it isn't.
@@ -65,7 +65,7 @@ callbacks that call the script.
 ## Moving to a new libwgf
 
 ```sh
-python3 tools/dasbinding.py --from <libwgf>/out
+python3 tools/dasbinding.py --from <libwgf>/dist
 ```
 
 takes that libwgf's `libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
@@ -76,7 +76,7 @@ crosses and which calls aren't bound.
 
 ```sh
 python3 tools/dasbinding.py --check
-python3 tools/check.py --daslang <daslang> --wgf <libwgf>/out      # --debug: Debug, debug-headless
+python3 tools/check.py --daslang <daslang> --wgf <libwgf>/dist      # --debug: Debug, debug-headless
 ```
 
 The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a

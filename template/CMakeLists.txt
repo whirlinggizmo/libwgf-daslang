@@ -5,7 +5,7 @@
 #   emcmake cmake -B build-web -DDASLANG_DIR=<daslang>  # web
 #
 # with WGF_HOME, an environment variable, naming the libwgf (an unpacked one, or a libwgf
-# checkout's out/). DASLANG_DIR and WGF_DASLANG_DIR fall back to the environment variables of
+# checkout's dist/). DASLANG_DIR and WGF_DASLANG_DIR fall back to the environment variables of
 # their names. README.md says more.
 cmake_minimum_required(VERSION 3.16)
 project(hellowgf CXX)

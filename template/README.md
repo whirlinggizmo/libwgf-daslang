@@ -11,7 +11,7 @@ builds and what the scripts get, and its `binding/README.md` how types cross.
 ## Build and run
 
 ```
-export WGF_HOME=<libwgf>/out    # or an unpacked libwgf
+export WGF_HOME=<libwgf>/dist    # or an unpacked libwgf
 cmake -B build -DDASLANG_DIR=<daslang>
 cmake --build build
 build/hellowgf                  # dev: edit scripts/ while it runs, and it reloads
@@ -35,7 +35,7 @@ to `.env` (copy `.env.example`), then to its default.
 
 ## What it needs
 
-- **`WGF_HOME`**, an environment variable: a libwgf, unpacked or a libwgf checkout's `out/`
+- **`WGF_HOME`**, an environment variable: a libwgf, unpacked or a libwgf checkout's `dist/`
   (after pulling libwgf, run its `tools/stage_variant.py`). The build links its
   `lib/<platform>/<variant>/` for the compiler and `CMAKE_BUILD_TYPE` (Release by default), and
   its `libwgf-api.json` must be the one libwgf-daslang's binding was made from; the build stops,

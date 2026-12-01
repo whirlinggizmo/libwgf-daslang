@@ -7,7 +7,7 @@ both lives here. `README.md` is the user-facing guide (requirements, app usage, 
 
 - **libwgf** (`../libwgf`) belongs to its own session. Never edit its checkout, build it,
   restage it or manage its branches; ask that session by message. Read its staged output
-  (`out/`, its `WGF_HOME`) only.
+  (`dist/`, its `WGF_HOME`) only.
 - **daslang** comes from robknopf/daScript (`~/projects/github/robknopf/daScript`).
   `master` mirrors upstream GaijinEntertainment/daScript exactly; `patched` is master plus
   our commits and is the branch this binding needs. To sync it: fast-forward master to
@@ -23,8 +23,8 @@ both lives here. `README.md` is the user-facing guide (requirements, app usage, 
 `<WGF_HOME>/libwgf-api.json`. When libwgf announces an API change:
 
 ```sh
-python3 tools/dasbinding.py --from ../libwgf/out
-python3 tools/check.py --daslang ~/projects/github/robknopf/daScript --wgf ../libwgf/out
+python3 tools/dasbinding.py --from ../libwgf/dist
+python3 tools/check.py --daslang ~/projects/github/robknopf/daScript --wgf ../libwgf/dist
 ```
 
 then commit `binding/` (the pin and the generated files together), push, and tell the libwgf

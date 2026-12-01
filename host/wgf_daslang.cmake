@@ -21,7 +21,7 @@
 # Settings:
 #   DASLANG_DIR    a built daslang tree (required): natively its lib/ (the DLL build), for the
 #                  web its web/output/lib (daslang's web/ build)
-#   WGF_HOME       an environment variable (required): a libwgf, unpacked or a checkout's out/.
+#   WGF_HOME       an environment variable (required): a libwgf, unpacked or a checkout's dist/.
 #                  Read at the first configure and kept in the cache, so a build folder stays on
 #                  the libwgf it was made with. Its cmake/wgf_app.cmake (wgf_link_libwgf) links
 #                  the variant in lib/<platform>/<variant> that the compiler, CMAKE_BUILD_TYPE
@@ -54,7 +54,7 @@ if(DEFINED ENV{WGF_HOME} AND NOT "$ENV{WGF_HOME}" STREQUAL "")
     set(WGF_HOME_USED "${wgf_home_set}" CACHE INTERNAL "The libwgf this build was configured with")
 endif()
 if(NOT WGF_HOME_USED)
-    message(FATAL_ERROR "set WGF_HOME to a libwgf: an unpacked one, or a libwgf checkout's out/")
+    message(FATAL_ERROR "set WGF_HOME to a libwgf: an unpacked one, or a libwgf checkout's dist/")
 endif()
 if(NOT EXISTS "${WGF_HOME_USED}/cmake/wgf_app.cmake")
     message(FATAL_ERROR "WGF_HOME (${WGF_HOME_USED}) has no cmake/wgf_app.cmake: not a libwgf, or one "

@@ -14,7 +14,7 @@
              on its dev host and its release: every expectation must hold
 Each app's build must also put libwgf's notices beside its programs (libwgf-THIRD_PARTY_NOTICES.md).
 
---daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's out/), to
+--daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's dist/), to
 $WGF_HOME. The builds are Release and link its lib/linux-x64/release-headless, or with --debug are
 Debug and link debug-headless: the checks open no window. Linux only for now. Every build is
 CMake's, into build/check/. Standard library only.
@@ -139,7 +139,7 @@ def step_asteroids(das, wgf):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
-    ap.add_argument('--wgf', default=os.environ.get('WGF_HOME'), help='a libwgf: unpacked, or a checkout\'s out/')
+    ap.add_argument('--wgf', default=os.environ.get('WGF_HOME'), help='a libwgf: unpacked, or a checkout\'s dist/')
     ap.add_argument('--debug', action='store_true', help='Debug builds, linking debug-headless (not release-headless)')
     ap.add_argument('--only', choices=STEPS, action='append', help='run only this step (repeatable)')
     args = ap.parse_args()
