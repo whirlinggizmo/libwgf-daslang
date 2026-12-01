@@ -27,7 +27,7 @@ The web build is `../../README.md`'s; its pages are `build-web/web/` and
 - A reload keeps the world, since libwgf holds it, and the game's state:
   `before_reload()` stores it with `runtime_store_*` and `init()` loads it back when
   `is_reload()`.
-- `assets/`, `autopilot/`: libwgf's Asteroids' (`games/asteroids`, libwgf b675b5a).
+- `assets/`, `autopilot/`: libwgf's Asteroids' (`games/asteroids`, libwgf 10ba478).
   `CMakeLists.txt` copies `assets/` beside each program (`ASSETS`).
 - `configure()` calls `wgf_app_enable_autopilot()`, so the playthrough can fly each build;
   `tools/check.py` flies it on the dev host and the release, headless.
