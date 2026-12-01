@@ -1,5 +1,5 @@
 # hellowgf: a daslang app on libwgf, the template for one: copy this folder and rename it.
-# Its scripts are scripts/ (main.das is the program); libwgf-daslang's host builds and runs them.
+# Its scripts are scripts/ (main.das is the main script); libwgf-daslang's host builds and runs them.
 #
 #   cmake -B build -DDASLANG_DIR=<daslang>              # native
 #   emcmake cmake -B build-web -DDASLANG_DIR=<daslang>  # web

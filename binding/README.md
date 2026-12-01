@@ -7,8 +7,8 @@ don't edit it. `../README.md` says how an app uses it.
 
 ## A host of your own
 
-A daslang host compiles `module_wgf.cpp` into itself, with this folder and a staged variant's
-`include/` on its include path, links libwgf, and pulls the module in before
+A daslang host compiles `module_wgf.cpp` into itself, with this folder and libwgf's
+`include/` (in `WGF_HOME`) on its include path, links libwgf, and pulls the module in before
 `Module::Initialize()`:
 
 ```cpp
@@ -21,9 +21,9 @@ Module::Initialize();
 
 - **Handles** (`wgf_actor_t`, ...), `wgf_handle_t` and `wgf_color_t`: `uint`, 0 for none.
 - **Enums:** `int`. Each value is a constant under its C name: `wgf_keyboard_is_pressed(WGF_KEY_SPACE)`.
-- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** given or taken by value: `float2`,
+- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** accepted or returned by value: `float2`,
   `float3`, `float4`, and `float4` (x, y, z, w).
-- **Strings:** `string`. A string a call gives is libwgf's: copy it to keep it past the next call.
+- **Strings:** `string`. A string a call returns is libwgf's: copy it to keep it past the next call.
 - **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes
   `addr(...)`, which is unsafe.
 - **Constants:** each enum value, numeric `#define`, and stock color (`WGF_COLOR_RED`).
@@ -31,10 +31,10 @@ Module::Initialize();
 ## AOT and standalone contexts
 
 `wgf_aot.h` is what daslang's generated C++ includes to call the module (its `aotRequire`),
-with the wrappers inline. `module_wgf.cpp` names every call, so a program that links it links
-all of libwgf; a standalone context needs only `wgf_aot.h`, and links only the calls it makes.
-The module binds no handled types; on a daslang with the `registryFreeAtRuntime` module flag
-it sets it, so a standalone context registers no modules for it.
+with the wrappers inline. `module_wgf.cpp` names every call, so an executable that links it
+links all of libwgf; a standalone context requires only `wgf_aot.h`, and links only the calls it makes.
+The module doesn't bind any handled types; on a daslang with the `registryFreeAtRuntime` module
+flag it sets it, so a standalone context doesn't register any modules for it.
 
 ## Not bound
 

@@ -1,7 +1,7 @@
 options gen2
 
 // The daslang binding's test (tools/check.py): each way a type crosses,
-// through calls that need no window. main() prints the verdict and gives true on PASS.
+// through calls that don't require a window. main() prints the verdict and returns true on PASS.
 
 require wgf
 

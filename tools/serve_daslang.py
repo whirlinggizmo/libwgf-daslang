@@ -6,12 +6,12 @@ pushed to the page over a websocket (/ws), so it reloads them as they are saved.
 
 The app is built for the web with host/wgf_daslang.cmake (wgf_daslang_app):
 its dev page (build-web/web/ by default) fetches every script at start through
-GET /__list?dir=scripts&ext=.das, then each file, and takes changes over /ws:
+GET /__list?dir=scripts&ext=.das, then each file, and receives changes over /ws:
   page -> server  {"type":"watch","data":{"watch":[{"dir":"scripts","ext":".das","recursive":true}]}}
   server -> page  {"type":"file_changed","data":{"path":"scripts/main.das","ext":".das"}}
 Changes are found by checking file times every --interval-ms, so new files and editors
 that save by renaming a temp file over the original are both seen. This differs from
-tools/wgf/devserver.py (`wgf serve`, for Haxe games), whose page learns of changes by long
+tools/wgf/devserver.py (`wgf serve`, for libwgf's JS games), whose page learns of changes by long
 poll and which rebuilds the app.
 
 Every option falls back to an environment variable, then to a .env file, then to its
@@ -75,7 +75,7 @@ def log(msg):
 # ---- configuration --------------------------------------------------------------------
 
 def read_env_file(path):
-    """KEY=value lines; # comments; optional quotes; no interpolation."""
+    """KEY=value lines; # comments; optional quotes; it doesn't interpolate."""
     values = {}
     if not path or not os.path.isfile(path):
         return values
@@ -316,7 +316,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         spec = self.watcher.resolve({"dir": (query.get("dir") or [""])[0],
                                      "ext": (query.get("ext") or [""])[0], "recursive": True})
         if not spec:
-            self.send_error(400, "need dir= (under the public root) and ext=")
+            self.send_error(400, "requires dir= (under the public root) and ext=")
             return
         files = sorted(os.path.relpath(p, self.public_root).replace(os.sep, "/") for p in Watcher.scan(spec))
         body = json.dumps(files).encode("utf-8")
@@ -369,7 +369,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         entries = (msg.get("data") or {}).get("watch") if isinstance(msg.get("data"), dict) else None
         specs = [s for s in (self.watcher.resolve(e) for e in (entries or [])) if s]
         if not specs:
-            log(f"{client.name}: watch message with no usable entries")
+            log(f"{client.name}: watch message without usable entries")
             return
         self.watcher.set_watch(client, specs)
         for d, ext, recursive in specs:
@@ -436,7 +436,7 @@ def reachable_names(host):
     names = ["localhost", socket.gethostname()]
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("192.0.2.1", 9))  # TEST-NET address: picks the LAN interface, sends nothing
+            s.connect(("192.0.2.1", 9))  # TEST-NET address: picks the LAN interface, doesn't send anything
             names.append(s.getsockname()[0])
     except OSError:
         pass
@@ -523,7 +523,7 @@ def main():
     if a.tls:
         missing = [f for f in ("cert.pem", "privkey.pem") if not os.path.isfile(os.path.join(a.keys_dir, f))]
         if not a.keys_dir or missing:
-            sys.exit(f"serve: --tls needs cert.pem and privkey.pem in --keys-dir / KEYS_DIR "
+            sys.exit(f"serve: --tls requires cert.pem and privkey.pem in --keys-dir / KEYS_DIR "
                      f"(got {a.keys_dir or 'nothing'}; missing {', '.join(missing)})")
         tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         try:

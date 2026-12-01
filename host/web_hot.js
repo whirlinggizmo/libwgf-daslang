@@ -1,16 +1,16 @@
 // Web hot reload (linked with --pre-js when WGF_DASLANG_WEB_HOT is on).
 //
-// The dev page packs no scripts: before main runs it fetches every .das under scripts/ from
+// The dev page doesn't pack any scripts: before main runs it fetches every .das under scripts/ from
 // tools/serve_daslang.py (GET /__list, then each file) into the wasm's /scripts. After that,
 // tools/serve_daslang.py pushes script changes over its websocket:
 //   page -> server  {"type":"watch","data":{"watch":[{"dir":"scripts","ext":".das","recursive":true}]}}
 //   server -> page  {"type":"file_changed","data":{"path":"scripts/x.das","ext":".das"}}
 // The page fetches the changed file from the same server, writes it into the wasm's /scripts (new
-// files and folders too), and asks the host to recompile (wgf_daslang_request_reload), which it
+// files and folders too), and requests that the host recompile (wgf_daslang_request_reload), which it
 // does before the next frame. Every request has a timeout and is retried with backoff on failures
 // that may pass; at startup long enough to start serve_daslang.py after the page. The websocket retries
 // for as long as the page is open and resyncs on reconnect, so serve_daslang.py can be restarted
-// freely. Without the dev server there are no scripts to run: the page says so (#status).
+// freely. Without the dev server there aren't any scripts to run: the page says so (#status).
 
 (function () {
   const ROOT = '/scripts';
@@ -54,8 +54,8 @@
     try { return FS.readFile(path, { encoding: 'utf8' }); } catch (e) { return null; }
   }
 
-  // Every request has a timeout, and is retried with backoff when the failure may pass: no
-  // answer, a timeout, a 5xx or 429. Any other status (a 404: not the dev server) is final.
+  // Every request has a timeout, and is retried with backoff when the failure may pass: a
+  // missing answer, a timeout, a 5xx or 429. Any other status (a 404: not the dev server) is final.
   const REQUEST_TIMEOUT_MS = 5000;
   const STARTUP_ATTEMPTS = 8;   // ~15 s of retries: room to start serve_daslang.py after the page
   const CHANGE_ATTEMPTS = 3;
@@ -113,7 +113,7 @@
 
   let noDevServer = false;
 
-  // ---- startup: the dev page packs no scripts; it fetches them all before main runs ----
+  // ---- startup: the dev page doesn't pack any scripts; it fetches them all before main runs ----
   function showStatus(text) {
     const el = document.getElementById('status');
     if (el) el.textContent = text;
@@ -139,8 +139,8 @@
       console.log('daslang host: fetched ' + n + ' script(s) from the dev server');
     }).catch((e) => {
       // through the page's own error output, which opens its log panel; the status line is
-      // set after startup (postRun), since the page clears it when the program starts
-      const msg = 'daslang host: this dev page needs the dev server (python3 tools/serve_daslang.py) for its '
+      // set after startup (postRun), since the page clears it when the application starts
+      const msg = 'daslang host: this dev page requires the dev server (python3 tools/serve_daslang.py) for its '
         + 'scripts: ' + e.message;
       (Module['printErr'] || console.error)(msg);
       noDevServer = true;
@@ -190,7 +190,7 @@
       clearTimeout(openTimer);
       reconnectDelay = RECONNECT_MIN_MS;
       if (noDevServer) {
-        // startup found no scripts, so nothing is running to reload into: start over
+        // startup didn't find any scripts, so nothing is running to reload into: start over
         console.log('daslang host: dev server is up, reloading the page');
         location.reload();
         return;
@@ -220,7 +220,7 @@
       clearTimeout(openTimer);
       if (opened) console.log('daslang host: hot reload disconnected, retrying');
       else if (!announced) {
-        console.log('daslang host: no dev server websocket (tools/serve_daslang.py); retrying until one answers');
+        console.log('daslang host: the dev server websocket (tools/serve_daslang.py) isn\'t answering; retrying until it does');
       }
       announced = true;
       scheduleReconnect();
@@ -228,7 +228,7 @@
   }
 
   Module['postRun'] = [].concat(Module['postRun'] || [], () => {
-    if (noDevServer) showStatus('no scripts: this dev page needs python3 tools/serve_daslang.py');
+    if (noDevServer) showStatus('this dev page requires python3 tools/serve_daslang.py for its scripts');
     connect();
   });
 })();

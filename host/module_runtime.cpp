@@ -1,4 +1,4 @@
-// The wgf_runtime daslang module: what the daslang host gives a script beside libwgf's own
+// The wgf_runtime daslang module: what the daslang host provides to a script beside libwgf's own
 // calls (the wgf module). A script writes `require wgf_runtime` to keep values across a hot
 // reload: it stores them in before_reload, and loads them in init when is_reload() is true.
 
@@ -51,8 +51,8 @@ char * load_string(const char * key, const char * default_value, Context * conte
 
 namespace {
 
-// registryFreeAtRuntime, where the daslang this is built against has it: the module binds no
-// handled types, so a standalone context needs no module registry for it
+// registryFreeAtRuntime, where the daslang this is built against has it: the module doesn't
+// bind any handled types, so a standalone context doesn't require a module registry for it
 template <typename M>
 auto set_registry_free(M & m, int) -> decltype(m.registryFreeAtRuntime = true, void()) {
     m.registryFreeAtRuntime = true;

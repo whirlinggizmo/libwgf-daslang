@@ -24,7 +24,7 @@ ENV_DEFAULT = 'set(wgf_daslang_default "$ENV{WGF_DASLANG_DIR}")'
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dir', help="the new app's directory (new, or empty)")
-    ap.add_argument('--name', help="its name, the program's and the CMake project's (default: the directory's)")
+    ap.add_argument('--name', help="its name, the executable's and the CMake project's (default: the directory's)")
     args = ap.parse_args()
     dest = Path(args.dir).resolve()
     name = args.name or dest.name

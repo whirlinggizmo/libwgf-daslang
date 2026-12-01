@@ -1,20 +1,20 @@
 # wgf_daslang_app(<name> SCRIPTS <dir> [ASSETS <dir>]): a daslang app on libwgf. Its scripts
-# are <dir>, with <dir>/main.das the program (the entry points the host calls: configure, init,
+# are <dir>, with <dir>/main.das the main script (the entry points the host calls: configure, init,
 # tick, frame, shutdown, before_reload; frame required). ASSETS: the app's files, copied beside
-# its programs at each build (assets/ in the build folder natively, and in web/ and
+# its executables at each build (assets/ in the build folder natively, and in web/ and
 # web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. Beside them
-# too, at each build, libwgf's THIRD_PARTY_NOTICES.md as libwgf-THIRD_PARTY_NOTICES.md, which a
-# program ships. An app's CMakeLists.txt includes this file and calls it once. Natively it builds:
+# too, at each build, libwgf's THIRD_PARTY_NOTICES.md as libwgf-THIRD_PARTY_NOTICES.md, which an
+# application ships. An app's CMakeLists.txt includes this file and calls it once. Natively it builds:
 #   <name>          the dev host: compiles the scripts at start, hot-reloads them as they
 #                   change, the AOT C++ of each compiled in (WGF_DASLANG_AOT)
-#   <name>_release  the scripts as a standalone daslang context: no compiler, no .das files
-#                   beside it, no hot reload (WGF_DASLANG_STANDALONE)
+#   <name>_release  the scripts as a standalone daslang context: without a compiler, .das
+#                   files beside it, or hot reload (WGF_DASLANG_STANDALONE)
 # and for the web (emcmake), into the build's web/ and web-release/ folders:
 #   <name>          the dev page: the compiler in the wasm, its scripts fetched from
 #                   tools/serve_daslang.py at start, and pushed changes reloaded (WGF_DASLANG_WEB_HOT)
 #   <name>_release  the standalone context, linked with daslang's runtime alone, as built for
 #                   size in bitcode, and link-time optimized with libwgf
-# <name>_aotgen is the host with nothing generated in it, which writes that C++ at build
+# <name>_aotgen is the host without any generated C++ in it, which writes that C++ at build
 # time; for the web it is built for node, since the C++ must come from a daslang with
 # wasm32's layouts.
 #
@@ -27,8 +27,8 @@
 #                  the variant in lib/<platform>/<variant> that the compiler, CMAKE_BUILD_TYPE
 #                  and WGF_HEADLESS pick; web/page.html is the pages'. Its libwgf-api.json must be
 #                  the one binding/ was made from; tools/dasbinding.py --from moves the binding
-#   WGF_HEADLESS   link the headless variant: no window or GPU (the binding's test)
-# A program that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
+#   WGF_HEADLESS   link the headless variant: without a window or GPU (the binding's test)
+# An executable that links module_wgf.cpp, which names every libwgf call, links all of libwgf; a
 # release links only wgf_aot.h's inline wrappers, and so only the calls its scripts make.
 
 set(wgf_daslang_host "${CMAKE_CURRENT_LIST_DIR}")  # this folder: inside the function, the list dir is the caller's
@@ -37,11 +37,11 @@ get_filename_component(wgf_daslang_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(wgf_daslang_quiet "-Wno-unused-parameter;-Wno-unused-variable;-Wno-unused-but-set-variable;-Wno-unused-function")
 
 set(DASLANG_DIR "" CACHE PATH "a built daslang tree")
-option(WGF_HEADLESS "link the headless variant: no window or GPU" OFF)
+option(WGF_HEADLESS "link the headless variant: without a window or GPU" OFF)
 option(WGF_DASLANG_AOT "native: compile the scripts' AOT C++ into the dev host" ON)
 option(WGF_DASLANG_STANDALONE "build <name>_release, the scripts as a standalone context" ON)
-option(WGF_DASLANG_WEB_HOT "web: the dev page takes its scripts from tools/serve_daslang.py" ON)
-# builtin.das is required by every program; a daslang module a script requires joins the list
+option(WGF_DASLANG_WEB_HOT "web: the dev page fetches its scripts from tools/serve_daslang.py" ON)
+# builtin.das is required by every script; a daslang module a script requires joins the list
 set(WGF_DASLANG_WEB_DASLIB builtin.das CACHE STRING "daslib files packed into the web dev page")
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -57,7 +57,7 @@ if(NOT WGF_HOME_USED)
     message(FATAL_ERROR "set WGF_HOME to a libwgf: an unpacked one, or a libwgf checkout's dist/")
 endif()
 if(NOT EXISTS "${WGF_HOME_USED}/cmake/wgf_app.cmake")
-    message(FATAL_ERROR "WGF_HOME (${WGF_HOME_USED}) has no cmake/wgf_app.cmake: not a libwgf, or one "
+    message(FATAL_ERROR "WGF_HOME (${WGF_HOME_USED}) doesn't have cmake/wgf_app.cmake: it isn't a libwgf, or is one "
         "older than its one-tree layout")
 endif()
 # libwgf's own link knowledge, at this file's scope so its functions see its settings:
@@ -74,8 +74,8 @@ endfunction()
 # WGF_HOME's libwgf: this build's variant staged, and its API the one binding/ was made from
 function(wgf_daslang_check_libwgf name)
     if(NOT EXISTS "${wgf_lib}/libwgf.a")
-        message(FATAL_ERROR "${name}: no libwgf ${wgf_platform}-${wgf_variant} in ${wgf_home} (no "
-            "${wgf_lib}/libwgf.a): from a checkout, libwgf's tools/stage_variant.py ${wgf_platform}-${wgf_variant}")
+        message(FATAL_ERROR "${name}: ${wgf_home} doesn't have libwgf ${wgf_platform}-${wgf_variant} ("
+            "${wgf_lib}/libwgf.a is missing): from a checkout, libwgf's tools/stage_variant.py ${wgf_platform}-${wgf_variant}")
     endif()
     wgf_daslang_api_digest("${wgf_home}/libwgf-api.json" staged_digest)
     wgf_daslang_api_digest("${wgf_daslang_root}/binding/libwgf-api.json" binding_digest)
@@ -85,8 +85,8 @@ function(wgf_daslang_check_libwgf name)
     endif()
 endfunction()
 
-# libwgf's THIRD_PARTY_NOTICES.md, which a program ships, copied into each of the folders after
-# <name> at each build as libwgf-THIRD_PARTY_NOTICES.md, as wgf_app copies it beside a C program
+# libwgf's THIRD_PARTY_NOTICES.md, which an application ships, copied into each of the folders after
+# <name> at each build as libwgf-THIRD_PARTY_NOTICES.md, as wgf_app copies it beside a C application
 function(wgf_daslang_notices name)
     set(copies)
     foreach(dir IN LISTS ARGN)
@@ -149,7 +149,7 @@ endfunction()
 # <runtime>; on the web, into the build's <dir>/ folder
 function(wgf_daslang_release name target runtime dir)
     set(ctx "${CMAKE_CURRENT_BINARY_DIR}/standalone")
-    # no module_wgf.cpp: neither module is registered (both are registryFreeAtRuntime), and the
+    # without module_wgf.cpp: neither module is registered (both are registryFreeAtRuntime), and the
     # context calls libwgf directly or through wgf_aot.h's inline wrappers
     add_executable(${target} "${wgf_daslang_host}/release_main.cpp" "${wgf_daslang_host}/module_runtime.cpp"
         "${ctx}/main.das.cpp")
@@ -183,21 +183,21 @@ function(wgf_daslang_app name)
         message(FATAL_ERROR "${name}: set DASLANG_DIR to a built daslang tree")
     endif()
     if(EMSCRIPTEN AND NOT EXISTS "${DASLANG_DIR}/web/output/lib/liblibDaScript.a")
-        message(FATAL_ERROR "${name}: no daslang web build in ${DASLANG_DIR}/web/output/lib")
+        message(FATAL_ERROR "${name}: ${DASLANG_DIR}/web/output/lib doesn't have a daslang web build")
     elseif(EMSCRIPTEN AND WGF_DASLANG_STANDALONE
             AND NOT EXISTS "${DASLANG_DIR}/web/output/lib/liblibDaScript_runtime_small_lto.a")
-        message(FATAL_ERROR "${name}: daslang's web build has no size-built runtime "
+        message(FATAL_ERROR "${name}: daslang's web build doesn't have a size-built runtime "
             "(liblibDaScript_runtime_small_lto.a): build its target libDaScript_runtime_small_lto")
     elseif(NOT EMSCRIPTEN AND NOT EXISTS "${DASLANG_DIR}/lib/liblibDaScriptDyn.so")
-        message(FATAL_ERROR "${name}: no daslang build in ${DASLANG_DIR}/lib")
+        message(FATAL_ERROR "${name}: ${DASLANG_DIR}/lib doesn't have a daslang build")
     endif()
     wgf_daslang_check_libwgf(${name})
     get_filename_component(scripts "${arg_SCRIPTS}" ABSOLUTE)
     if(NOT EXISTS "${scripts}/main.das")
-        message(FATAL_ERROR "${name}: no ${scripts}/main.das")
+        message(FATAL_ERROR "${name}: ${scripts}/main.das is missing")
     endif()
     file(GLOB_RECURSE script_files CONFIGURE_DEPENDS "${scripts}/*.das")
-    # where the programs are: the build folder natively, web/ and web-release/ for the web
+    # where the executables are: the build folder natively, web/ and web-release/ for the web
     if(EMSCRIPTEN)
         set(beside "${CMAKE_CURRENT_BINARY_DIR}/web")
         if(WGF_DASLANG_STANDALONE)
@@ -226,7 +226,7 @@ function(wgf_daslang_app name)
             set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${DASLANG_DIR}/daslib/${f}")
         endforeach()
         if(WGF_DASLANG_WEB_HOT)
-            # the page packs no scripts: it fetches them before main runs, so a script edit
+            # the page doesn't pack any scripts: it fetches them before main runs, so a script edit
             # never relinks it
             target_compile_definitions(${name} PRIVATE WGF_DASLANG_WEB_HOT=1)
             target_link_options(${name} PRIVATE "SHELL:--pre-js ${wgf_daslang_host}/web_hot.js")
@@ -283,7 +283,7 @@ function(wgf_daslang_app name)
     endif()
     set(ctx "${CMAKE_CURRENT_BINARY_DIR}/standalone")
     add_custom_command(OUTPUT "${ctx}/main.das.h" "${ctx}/main.das.cpp"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${ctx}"  # the generator makes no folder (under node)
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ctx}"  # the generator doesn't make the folder (under node)
         COMMAND ${name}_aotgen --tool "${DASLANG_DIR}/utils/aot/main.das" -ctx "${scripts}/main.das" "${ctx}/"
         DEPENDS ${name}_aotgen ${script_files} "${DASLANG_DIR}/utils/aot/main.das"
             "${DASLANG_DIR}/daslib/aot_cpp.das" "${DASLANG_DIR}/daslib/aot_standalone.das"

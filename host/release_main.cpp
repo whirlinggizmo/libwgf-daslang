@@ -1,8 +1,8 @@
 // The daslang release host: the app's scripts as a standalone daslang context, generated C++
 // built by `<app>_aotgen --tool <daslang>/utils/aot/main.das -ctx scripts/main.das <dir>`
 // (host/wgf_daslang.cmake).
-// Nothing is compiled at run time: no .das files, no daslang tree and no compiler in the
-// binary, and so no hot reload (an edit needs a rebuild).
+// It doesn't compile anything at run time: the binary doesn't contain .das files, a daslang
+// tree or a compiler, and so doesn't hot-reload (an edit requires a rebuild).
 //
 // The script contract is the dev host's (host/main.cpp): configure() before the window
 // opens, then init / tick / frame / shutdown from libwgf's callbacks. The generated class
@@ -34,7 +34,7 @@ WGF_DASLANG_HAS(frame)
 WGF_DASLANG_HAS(shutdown)
 #undef WGF_DASLANG_HAS
 
-static_assert(has_frame<Script>::value, "scripts/main.das needs an [export] def frame()");
+static_assert(has_frame<Script>::value, "scripts/main.das requires an [export] def frame()");
 
 std::unique_ptr<Script> g_ctx;
 bool g_broken = false;   // a script exception stops the calls, as in the dev host

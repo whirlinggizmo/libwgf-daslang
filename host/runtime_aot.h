@@ -1,5 +1,5 @@
 #pragma once
-// What daslang's AOT C++ needs to call the wgf_runtime module (module_runtime.cpp): its
+// What daslang's AOT C++ requires to call the wgf_runtime module (module_runtime.cpp): its
 // functions' declarations. The module's aotRequire makes every generated file include this.
 
 #include "daScript/misc/platform.h"

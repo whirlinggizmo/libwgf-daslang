@@ -12,11 +12,11 @@
              build/check/newapp) and checked the same way
   asteroids  examples/asteroids built the same way, and its playthrough (autopilot/) flown
              on its dev host and its release: every expectation must hold
-Each app's build must also put libwgf's notices beside its programs (libwgf-THIRD_PARTY_NOTICES.md).
+Each app's build must also put libwgf's notices beside its executables (libwgf-THIRD_PARTY_NOTICES.md).
 
 --daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's dist/), to
 $WGF_HOME. The builds are Release and link its lib/linux-x64/release-headless, or with --debug are
-Debug and link debug-headless: the checks open no window. Linux only for now. Every build is
+Debug and link debug-headless: the checks don't open a window. Linux only for now. Every build is
 CMake's, into build/check/. Standard library only.
 """
 import argparse
@@ -70,7 +70,7 @@ def build(name, source, das, wgf):
     `wgf` (WGF_HOME); its build folder, or None when that failed (said)."""
     cmake = shutil.which('cmake')
     if cmake is None:
-        show(name, False, 'no cmake on PATH')
+        show(name, False, "cmake isn't on PATH")
         return None
     folder = WORK / name
     configure = [cmake, '-S', source, '-B', folder, f'-DDASLANG_DIR={das}', f'-DCMAKE_BUILD_TYPE={CONFIG}',
@@ -98,7 +98,7 @@ def all_aot(output):
     return found is not None and found.group(1) == found.group(2)
 
 
-def run_app(name, source, program, das, wgf, autopilot=None):
+def run_app(name, source, target, das, wgf, autopilot=None):
     """An app built, and its dev host and its release each run: for 30 headless frames, or
     flying `autopilot`, every expectation of which must hold."""
     folder = build(name, source, das, wgf)
@@ -110,7 +110,7 @@ def run_app(name, source, program, das, wgf, autopilot=None):
         env = dict(os.environ, LIBWGF_HEADLESS_FRAMES='30')
     notices = folder / 'libwgf-THIRD_PARTY_NOTICES.md'
     passed = show(f'{name} (libwgf\'s notices)', notices.exists(), f'{notices}: missing')
-    for exe, dev in ((program, True), (f'{program}_release', False)):
+    for exe, dev in ((target, True), (f'{target}_release', False)):
         ran = run([folder / exe], cwd=folder, env=env, timeout=300)
         ok = (ran.returncode == 0 and 'exception' not in ran.stdout and (not dev or all_aot(ran.stdout))
               and (autopilot is None or 'wgf_autopilot: PASS' in ran.stdout))
@@ -147,12 +147,12 @@ def main():
         ap.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     das, wgf = Path(args.daslang).resolve(), Path(args.wgf).resolve()
     if not (das / 'lib' / 'liblibDaScriptDyn.so').exists():
-        ap.error(f'no built daslang in {das} (lib/liblibDaScriptDyn.so)')
+        ap.error(f"{das} doesn't have a built daslang (lib/liblibDaScriptDyn.so)")
     global CONFIG
     CONFIG = 'Debug' if args.debug else 'Release'
     variant = 'debug-headless' if args.debug else 'release-headless'
     if not (wgf / 'lib' / 'linux-x64' / variant / 'libwgf.a').exists():
-        ap.error(f'no libwgf linux-x64-{variant} in {wgf} (lib/linux-x64/{variant}/libwgf.a): from a checkout, '
+        ap.error(f"{wgf} doesn't have libwgf linux-x64-{variant} (lib/linux-x64/{variant}/libwgf.a): from a checkout, "
                  f'libwgf\'s tools/stage_variant.py linux-x64-{variant}')
     if not sys.platform.startswith('linux'):
         ap.error('Linux only for now')

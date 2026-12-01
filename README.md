@@ -2,15 +2,15 @@
 
 [daslang](https://daslang.io/) on [libwgf](https://github.com/whirlinggizmo/libwgf): libwgf's C
 API as a daslang module (`require wgf`), and a host that runs a daslang app on it, with hot
-reload while developing and a standalone release with no compiler in it. It is the binding
-between the two: neither daslang nor libwgf knows the other, and everything that needs both
+reload while developing and a standalone release without a compiler in it. It is the binding
+between the two: neither daslang nor libwgf knows the other, and everything that requires both
 is here.
 
-## What it needs
+## What it requires
 
 - **A built daslang tree** (`DASLANG_DIR`), from the `patched` branch of
   [robknopf/daScript](https://github.com/robknopf/daScript): upstream daslang plus what this
-  binding relies on (a standalone context registers modules only when it needs them, and the
+  binding relies on (a standalone context registers modules only when it requires them, and the
   web's size-built runtime). Build it natively, and for the web build its `web/` tree too,
   which makes `web/output/lib/liblibDaScript_runtime_small_lto.a` among the rest.
 - **A libwgf** (`WGF_HOME`, an environment variable): an unpacked release, or a libwgf
@@ -31,19 +31,19 @@ An app is its scripts, `main.das` among them, and a `CMakeLists.txt` that includ
 cmake_minimum_required(VERSION 3.16)
 project(my_app CXX)
 include(<libwgf-daslang>/host/wgf_daslang.cmake)
-wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside each program
+wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside each executable
 ```
 
 `examples/hello/` is one, `examples/asteroids/` a game, and `template/` is the same app set up to be copied out and renamed:
 `python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
-Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its programs, as
-`libwgf-THIRD_PARTY_NOTICES.md`: it credits what libwgf vendors, and a program ships it.
+Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its executables, as
+`libwgf-THIRD_PARTY_NOTICES.md`: it credits what libwgf vendors, and an application ships it.
 
 - **Natively** (`cmake -B build -DDASLANG_DIR=<daslang>`, with `WGF_HOME` set):
   `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each
-  one's AOT C++ compiled in; `my_app_release` is the scripts as a standalone context, with no
-  compiler and no `.das` files, stripped.
+  one's AOT C++ compiled in; `my_app_release` is the scripts as a standalone context, without a
+  compiler or `.das` files, stripped.
 - **For the web** (`emcmake cmake -B build-web -DDASLANG_DIR=<daslang>`, with `WGF_HOME` set):
   `build-web/web/` is the dev page, which fetches its scripts from `tools/serve_daslang.py` (run
   from the app's folder) and reloads them as they change; `build-web/web-release/` is the
@@ -55,9 +55,9 @@ frame (the one it must have), `shutdown()` at the end, and `before_reload()` on 
 before a reload replaces it.
 
 Other `.das` files in the scripts folder are modules `main.das` can require. Each starts with
-`module <name>`: without it daslang writes no AOT C++ for its functions, and they run interpreted.
+`module <name>`: without it daslang doesn't write AOT C++ for its functions, and they run interpreted.
 
-`require wgf_runtime` gives a script what the host adds: `is_reload()`, and
+`require wgf_runtime` provides what the host adds: `is_reload()`, and
 `runtime_store_int/float/string(key, value)` and `runtime_load_*(key, default)`, values the
 host keeps across a reload. libwgf owns the loop, so the host calls `wgf_app_run` with C
 callbacks that call the script.
@@ -68,7 +68,7 @@ callbacks that call the script.
 python3 tools/dasbinding.py --from <libwgf>/dist
 ```
 
-takes that libwgf's `libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
+copies that libwgf's `libwgf-api.json` into `binding/libwgf-api.json` and regenerates the module from it. Commit both:
 the diff of `binding/libwgf-api.json` is libwgf's API change. `binding/README.md` says how each type
 crosses and which calls aren't bound.
 
@@ -79,13 +79,13 @@ python3 tools/dasbinding.py --check
 python3 tools/check.py --daslang <daslang> --wgf <libwgf>/dist      # --debug: Debug, debug-headless
 ```
 
-The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second needs a
+The first says `binding/` is what `binding/libwgf-api.json` makes; CI runs it. The second requires a
 daslang tree and a libwgf with `release-headless` staged (`debug-headless` with `--debug`): it
 checks the libwgf's `libwgf-api.json` is the binding's, builds the
 test host (`test/`) and runs its script, and builds `examples/hello` and a copy of `template/` made
 by `tools/new.py`, and runs each one's dev host and release for 30 headless frames, every function
 of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both. Each
-build must put libwgf's notices beside its programs. Every build is CMake's.
+build must put libwgf's notices beside its executables. Every build is CMake's.
 
 ## Layout
 
@@ -100,5 +100,5 @@ build must put libwgf's notices beside its programs. Every build is CMake's.
 
 ## License
 
-zlib, as libwgf is: `LICENSE`. A program built with libwgf ships libwgf's notices for what it
+zlib, as libwgf is: `LICENSE`. An application built with libwgf ships libwgf's notices for what it
 vendors, which each build copies beside it (`libwgf-THIRD_PARTY_NOTICES.md`).

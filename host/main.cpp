@@ -131,7 +131,7 @@ std::unique_ptr<Script> compile_script() {
     s->shutdown = s->ctx->findFunction("shutdown");
     s->before_reload = s->ctx->findFunction("before_reload");
     if (!s->frame) {
-        tout << "daslang host: " << g_script_path << " has no [export] def frame()\n";
+        tout << "daslang host: " << g_script_path << " doesn't have an [export] def frame()\n";
         return nullptr;
     }
     report_aot(*s->ctx, "compiled");
@@ -168,7 +168,7 @@ bool g_reload_requested = false;
 void maybe_reload() {
     if (!g_reload_requested) {
 #ifdef __EMSCRIPTEN__
-        return;         // the page asks (wgf_daslang_request_reload) after writing new scripts
+        return;         // the page requests it (wgf_daslang_request_reload) after writing new scripts
 #else
         double now = wgf_loop_get_time();
         if (now < g_next_check) return;
@@ -223,7 +223,7 @@ void on_shutdown(void *) {
 // <host> --aot [--lib] <in.das> <out.cpp>: writes the C++ for a script, as `daslang -aot`
 // does (utils/daslang/main.cpp, aot_compile), but in this binary, where the wgf module
 // exists. --lib is for a module a script requires (daslang's -aotlib): its functions,
-// rather than a program's.
+// rather than a main script's.
 int aot_generate(const char * in, const char * out, bool lib) {
     TextPrinter tout;
     auto access = make_smart<FsFileAccess>();
@@ -246,7 +246,7 @@ int aot_generate(const char * in, const char * out, bool lib) {
     bool unique = false;
     auto aot = ctx.findFunction("aot", unique);
     if (!aot) {
-        tout << "daslang host: daslib/aot_cpp.das has no aot()\n";
+        tout << "daslang host: daslib/aot_cpp.das doesn't have an aot()\n";
         return 1;
     }
     CodeOfPolicies cop = script_policies();  // what the script is compiled with at run time...
@@ -267,7 +267,7 @@ int aot_generate(const char * in, const char * out, bool lib) {
     }
     const char * cpp = cast<char *>::to(ret);
     if (!cpp || !cpp[0]) {
-        tout << "daslang host: aot produced nothing for " << input << "\n";
+        tout << "daslang host: aot didn't produce anything for " << input << "\n";
         return 1;
     }
     std::error_code ec;
@@ -304,7 +304,7 @@ int run_tool(const char * script) {
     }
     auto fn = ctx.findFunction("main");
     if (!fn) {
-        tout << "daslang host: " << script << " has no main()\n";
+        tout << "daslang host: " << script << " doesn't have a main()\n";
         return 1;
     }
     vec4f ret = ctx.evalWithCatch(fn, nullptr);
@@ -353,7 +353,7 @@ int main(int argc, char * argv[]) {
     }
 #endif
 #ifdef __EMSCRIPTEN__
-    // the scripts are embedded at /scripts (--embed-file); there is no daslib on the web
+    // the scripts are embedded at /scripts (--embed-file); the web doesn't have a daslib
     // filesystem, so a script may only require builtin modules (and wgf)
     g_script_path = argc > 1 ? argv[1] : "/scripts/main.das";
     setDasRoot("/");

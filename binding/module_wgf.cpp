@@ -11,8 +11,8 @@ using namespace das;
 
 namespace {
 
-// registryFreeAtRuntime, where the daslang this is built against has it: the module binds
-// no handled types, so a standalone context needs no module registry for it
+// registryFreeAtRuntime, where the daslang this is built against has it: the module doesn't
+// bind any handled types, so a standalone context doesn't require a module registry for it
 template <typename M>
 auto set_registry_free(M & m, int) -> decltype(m.registryFreeAtRuntime = true, void()) {
     m.registryFreeAtRuntime = true;

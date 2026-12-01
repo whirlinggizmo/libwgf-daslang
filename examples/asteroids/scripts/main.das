@@ -6,7 +6,7 @@ options gen2
 // The world is the game's scene file (assets/scenes/asteroids.scene). The ecs moves
 // everything, wraps it, ages bullets and explosions out, and finds the overlaps; this code
 // only sets intent and keeps the score. Where the Haxe game has behavior classes its
-// binding's runtime drives, this takes the world's events itself each tick (take_events)
+// binding's runtime drives, this collects the world's events itself each tick (take_events)
 // and calls the ship's and the rocks' functions.
 //
 // A reload keeps the world (libwgf holds it) and the game's state (before_reload stores it,

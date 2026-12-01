@@ -2,11 +2,11 @@
 
 A daslang app on libwgf, the template for one: `python3 <libwgf-daslang>/tools/new.py <dir>`
 copies it to `<dir>`, named for it (`--name` names it otherwise). It's
-the same program as `examples/hello`: libwgf's `app-hello` in daslang, with hot reload.
+the same application as `examples/hello`: libwgf's `app-hello` in daslang, with hot reload.
 
 The app is only its scripts and a `CMakeLists.txt`. libwgf-daslang builds and runs it:
 `wgf_daslang_app` in `<libwgf-daslang>/host/wgf_daslang.cmake`. Its `README.md` says what that
-builds and what the scripts get, and its `binding/README.md` how types cross.
+builds and what the scripts can use, and its `binding/README.md` how types cross.
 
 ## Build and run
 
@@ -27,13 +27,13 @@ python3 <libwgf-daslang>/tools/serve_daslang.py                              # d
 python3 <libwgf-daslang>/tools/serve_daslang.py --site-root build-web/web-release   # release
 ```
 
-Ship `libwgf-THIRD_PARTY_NOTICES.md` with the program: each build copies it beside the programs
+Ship `libwgf-THIRD_PARTY_NOTICES.md` with the application: each build copies it beside the executables
 (and into `web/` and `web-release/`). It credits what libwgf vendors.
 
 `serve_daslang.py --help` lists its options. Each falls back to an environment variable, then
 to `.env` (copy `.env.example`), then to its default.
 
-## What it needs
+## What it requires
 
 - **`WGF_HOME`**, an environment variable: a libwgf, unpacked or a libwgf checkout's `dist/`
   (after pulling libwgf, run its `tools/stage_variant.py`). The build links its
@@ -51,10 +51,10 @@ The next two fall back to the environment variables of their names.
 
 ## The scripts
 
-`scripts/main.das` is the program. It exports what the host calls: `configure`, `init`,
+`scripts/main.das` is the main script. It exports what the host calls: `configure`, `init`,
 `frame` and `before_reload` here (`tick` and `shutdown` too, when an app has them). Other
 `.das` files in `scripts/` are modules it can require, as it requires `other.das`, and each
-gets AOT C++ too.
+is compiled to AOT C++ too.
 
 - `require wgf`: libwgf, every call by its C name.
 - `require wgf_runtime`: what the host adds. `is_reload()`, plus `runtime_store_*` and

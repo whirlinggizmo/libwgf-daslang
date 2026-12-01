@@ -46,7 +46,7 @@ int main(int argc, char * argv[]) {
                     rc = cast<bool>::to(ret) ? 0 : 1;
                 }
             } else {
-                tout << "daslang binding test: FAIL the test has no main\n";
+                tout << "daslang binding test: FAIL the test doesn't have a main\n";
             }
         }
     }

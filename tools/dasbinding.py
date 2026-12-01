@@ -1,9 +1,9 @@
 """The daslang binding: libwgf's C API as a daslang module, `require wgf`, written into binding/
 from binding/libwgf-api.json, the API a libwgf describes (<WGF_HOME>/libwgf-api.json). Standard library
-only: no clang and none of libwgf's tools.
+only: it doesn't use clang or any of libwgf's tools.
 
     tools/dasbinding.py                 regenerate binding/ from binding/libwgf-api.json
-    tools/dasbinding.py --from <path>   take a libwgf's libwgf-api.json (<path> is the libwgf, a
+    tools/dasbinding.py --from <path>   copy in a libwgf's libwgf-api.json (<path> is the libwgf, a
                                         WGF_HOME, or the file), then regenerate: how the binding moves to a
                                         new libwgf
     tools/dasbinding.py --check         binding/ is what binding/libwgf-api.json makes, or exit 1
@@ -17,21 +17,21 @@ module declares:
     script passes `addr(...)`, which is unsafe);
   - each kind of handle (wgf_actor_t, ...), wgf_handle_t, and wgf_color_t as uint, 0 for none;
   - each enum as int: its values as constants under their C names (WGF_KEY_SPACE), and
-    a call that takes or gives one through a small wrapper that casts;
-  - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls give and take by value, as
+    a call that accepts or returns one through a small wrapper that casts;
+  - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls accept and return by value, as
     float2, float3, float4 and float4, through a wrapper;
   - each #define of a number, and each stock color (WGF_COLOR_RED), as a constant.
 A call it can't express (a callback, an untyped pointer) is in SKIPPED, with why, and a call
-that takes or gives a type in SKIPPED_TYPES is left out with the type's reason. A type it
+that accepts or returns a type in SKIPPED_TYPES is left out with the type's reason. A type it
 doesn't know stops it, named.
 
 binding/wgf_aot.h defines the wrappers, inline, and includes the public headers: AOT
 C++ that daslang generates from a script includes it (the module's aotRequire), and calls each
-call by its C name or the wrapper's. module_wgf.cpp names every call, so a program that links
-it links all of libwgf; a standalone context, which doesn't register the module, needs only
+call by its C name or the wrapper's. module_wgf.cpp names every call, so an executable that
+links it links all of libwgf; a standalone context, which doesn't register the module, requires only
 wgf_aot.h, and so links only the calls the script makes. The module sets daslang's registryFreeAtRuntime when the
-daslang it is built against has the flag: it binds no handled types, so a standalone context
-needs no module registry for it.
+daslang it is built against has the flag: it doesn't bind any handled types, so a standalone
+context doesn't require a module registry for it.
 """
 import json
 from pathlib import Path
@@ -46,27 +46,27 @@ SKIPPED = {
     'wgf_app_run': 'the host runs the loop: it calls wgf_app_run with C callbacks that call the script',
 }
 
-# Types the module doesn't bind, and why: a call that takes or gives one is skipped, listed in the README.
+# Types the module doesn't bind, and why: a call that accepts or returns one is skipped, listed in the README.
 SKIPPED_TYPES = {
     'wgf_mat4_t': ('a matrix by value: daslang\'s float4x4 is a handled type, and a standalone context '
                    'that reaches one registers the math module, which a release otherwise leaves out'),
 }
 
-# C spellings daslang takes as they are (a new one stops the generator, named)
+# C spellings daslang accepts as they are (a new one stops the generator, named)
 NUMBERS = {
     'void': 'void', 'bool': 'bool', '_Bool': 'bool', 'float': 'float', 'double': 'double',
     'int': 'int32_t', 'unsigned int': 'uint32_t', 'int32_t': 'int32_t', 'uint32_t': 'uint32_t',
     'int64_t': 'int64_t', 'uint64_t': 'uint64_t', 'int8_t': 'int8_t', 'uint8_t': 'uint8_t',
     'int16_t': 'int16_t', 'uint16_t': 'uint16_t', 'unsigned char': 'uint8_t', 'char': 'char',
 }
-# what a call gives or takes by value that daslang holds as a vector: (daslang's C++ type, fields)
+# what a call returns or accepts by value that daslang holds as a vector: (daslang's C++ type, fields)
 VECTORS = {
     'wgf_vec2_t': ('das::float2', 'xy'),
     'wgf_vec3_t': ('das::float3', 'xyz'),
     'wgf_vec4_t': ('das::float4', 'xyzw'),
     'wgf_quat_t': ('das::float4', 'xyzw'),
 }
-# names daslang reserves, which a parameter can't take
+# names daslang reserves, which a parameter can't use
 KEYWORDS = {
     'array', 'as', 'assume', 'bitfield', 'block', 'bool', 'break', 'capture', 'cast', 'class', 'const',
     'continue', 'def', 'delete', 'double', 'elif', 'else', 'enum', 'expect', 'explicit', 'false', 'finally',
@@ -94,7 +94,7 @@ class Record:
 
 
 def load(path):
-    """libwgf's libwgf-api.json as the model write() takes: its exported calls. It lists a header's static
+    """libwgf's libwgf-api.json as the model write() accepts: its exported calls. It lists a header's static
     inline functions too (marked), which a binding with the headers could declare; this one binds
     what libwgf.a exports."""
     data = json.loads(Path(path).read_text(encoding='utf-8'))
@@ -144,7 +144,7 @@ class Types:
             return
         if base in VECTORS and not stars:
             return
-        raise DasError(f'{where}: no daslang type for C type `{spelling}`')
+        raise DasError(f"{where}: C type `{spelling}` doesn't have a daslang type")
 
     def is_enum(self, spelling):
         const, base, stars = self.base(spelling)
@@ -199,7 +199,7 @@ def needs_wrapper(fn, types):
 
 
 def wrapper_text(fn, types):
-    """The wrapper, inline in wgf_aot.h. It takes the C call's name in its own namespace, so
+    """The wrapper, inline in wgf_aot.h. It has the C call's name, in its own namespace, so
     it calls the C one as `::name`."""
     params = [f'{types.wrapped_param(p.type)} {param_name(p.name)}' for p in fn.params]
     args = [types.wrapped_arg(p.type, param_name(p.name)) for p in fn.params]
@@ -249,7 +249,7 @@ def write(api, mark):
         named = [t for t in SKIPPED_TYPES
                  if types.base(fn.returns)[1] == t or any(types.base(p.type)[1] == t for p in fn.params)]
         if named:
-            skipped[fn.name] = f'takes or gives `{named[0]}`'
+            skipped[fn.name] = f'accepts or returns `{named[0]}`'
             continue
         if fn.variadic:
             raise DasError(f'{fn.name}: a variadic call: skip it with a reason')
@@ -264,9 +264,9 @@ def write(api, mark):
 
     aot = [f'// {mark}\n',
            '//\n',
-           '// What daslang\'s AOT C++ needs to call the wgf module (tools/dasbinding.py says how it is\n',
+           '// What daslang\'s AOT C++ requires to call the wgf module (tools/dasbinding.py says how it is\n',
            '// made): libwgf\'s headers, and the wrappers of the calls whose types daslang holds\n',
-           '// otherwise (an enum as int, a vector given by value as float2/3/4), inline: a program\n',
+           '// otherwise (an enum as int, a vector given by value as float2/3/4), inline: an executable\n',
            '// links only the libwgf calls it makes.\n',
            '#pragma once\n\n',
            '#include "daScript/misc/platform.h"\n',
@@ -284,8 +284,8 @@ def write(api, mark):
            '#include "wgf_aot.h"\n\n',
            'using namespace das;\n\n',
            'namespace {\n\n',
-           '// registryFreeAtRuntime, where the daslang this is built against has it: the module binds\n',
-           '// no handled types, so a standalone context needs no module registry for it\n',
+           '// registryFreeAtRuntime, where the daslang this is built against has it: the module doesn\'t\n',
+           '// bind any handled types, so a standalone context doesn\'t require a module registry for it\n',
            'template <typename M>\n',
            'auto set_registry_free(M & m, int) -> decltype(m.registryFreeAtRuntime = true, void()) {\n',
            '    m.registryFreeAtRuntime = true;\n',
@@ -354,29 +354,29 @@ def write(api, mark):
               f'Written by `tools/dasbinding.py` from `libwgf-api.json`, libwgf {api.version} (API {api.digest});\n',
               'don\'t edit it. `../README.md` says how an app uses it.\n\n',
               '## A host of your own\n\n',
-              'A daslang host compiles `module_wgf.cpp` into itself, with this folder and a staged variant\'s\n',
-              '`include/` on its include path, links libwgf, and pulls the module in before\n',
+              'A daslang host compiles `module_wgf.cpp` into itself, with this folder and libwgf\'s\n',
+              '`include/` (in `WGF_HOME`) on its include path, links libwgf, and pulls the module in before\n',
               '`Module::Initialize()`:\n\n',
               '```cpp\nNEED_ALL_DEFAULT_MODULES;\nNEED_MODULE(Module_Wgf);\nModule::Initialize();\n```\n\n',
               '## How the types cross\n\n',
               '- **Handles** (`wgf_actor_t`, ...), `wgf_handle_t` and `wgf_color_t`: `uint`, 0 for none.\n',
               '- **Enums:** `int`. Each value is a constant under its C name: `wgf_keyboard_is_pressed(WGF_KEY_SPACE)`.\n',
-              '- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** given or taken by value: `float2`,\n',
+              '- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** accepted or returned by value: `float2`,\n',
               '  `float3`, `float4`, and `float4` (x, y, z, w).\n',
-              '- **Strings:** `string`. A string a call gives is libwgf\'s: copy it to keep it past the next call.\n',
+              '- **Strings:** `string`. A string a call returns is libwgf\'s: copy it to keep it past the next call.\n',
               '- **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes\n',
               '  `addr(...)`, which is unsafe.\n',
               '- **Constants:** each enum value, numeric `#define`, and stock color (`WGF_COLOR_RED`).\n\n',
               '## AOT and standalone contexts\n\n',
               '`wgf_aot.h` is what daslang\'s generated C++ includes to call the module (its `aotRequire`),\n',
-              'with the wrappers inline. `module_wgf.cpp` names every call, so a program that links it links\n',
-              'all of libwgf; a standalone context needs only `wgf_aot.h`, and links only the calls it makes.\n',
-              'The module binds no handled types; on a daslang with the `registryFreeAtRuntime` module flag\n',
-              'it sets it, so a standalone context registers no modules for it.\n\n',
+              'with the wrappers inline. `module_wgf.cpp` names every call, so an executable that links it\n',
+              'links all of libwgf; a standalone context requires only `wgf_aot.h`, and links only the calls it makes.\n',
+              'The module doesn\'t bind any handled types; on a daslang with the `registryFreeAtRuntime` module\n',
+              'flag it sets it, so a standalone context doesn\'t register any modules for it.\n\n',
               '## Not bound\n\n']
     readme += [f'- `{name}`: {why}.\n' for name, why in sorted(skipped.items())]
     readme += [f'\n`{t}`: {why}.\n' for t, why in sorted(SKIPPED_TYPES.items())
-               if any(why_call == f'takes or gives `{t}`' for why_call in skipped.values())]
+               if any(why_call == f'accepts or returns `{t}`' for why_call in skipped.values())]
     readme.append(f'\n{len(calls)} calls bound.\n')
     return {
         OUT / 'module_wgf.cpp': ''.join(cpp),
@@ -395,8 +395,8 @@ def main():
     import shutil
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--from', dest='source', metavar='PATH',
-                    help='a libwgf (a WGF_HOME), or its libwgf-api.json, to take before regenerating')
-    ap.add_argument('--check', action='store_true', help='check binding/ against binding/libwgf-api.json; write nothing')
+                    help='a libwgf (a WGF_HOME), or its libwgf-api.json, to copy in before regenerating')
+    ap.add_argument('--check', action='store_true', help="check binding/ against binding/libwgf-api.json; don't write anything")
     args = ap.parse_args()
     try:
         if args.source:
@@ -405,7 +405,7 @@ def main():
                 source = source / 'libwgf-api.json'
             load(source)  # refuse a format this can't read before replacing anything
             if args.check:
-                raise DasError('--from and --check: check binding/libwgf-api.json, or take a new one')
+                raise DasError('--from and --check: check binding/libwgf-api.json, or copy in a new one')
             shutil.copyfile(source, API)
         api = load(API)
         files = write(api, mark(api))
