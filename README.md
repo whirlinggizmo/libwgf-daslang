@@ -97,7 +97,7 @@ build must put libwgf's notices beside its executables. Every build is CMake's.
 | `test/` | the binding's test host and script |
 | `examples/` | `hello`, and `asteroids` (libwgf's game) |
 | `template/` | `hellowgf`, an app to copy and rename |
-| `docs/` | `CONVENTIONS.md`: how this repository is written (prose rules) and its tooling |
+| `docs/` | `CONVENTIONS.md`: how this repository is written (prose rules) and its tooling; `AGENTS.md` and `CLAUDE.md` point coding agents to it |
 
 ## License
 
