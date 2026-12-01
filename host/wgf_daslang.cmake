@@ -143,6 +143,10 @@ function(wgf_daslang_release name target runtime dir)
     set_source_files_properties("${ctx}/main.das.cpp" PROPERTIES COMPILE_OPTIONS "${wgf_daslang_quiet}")
     if(EMSCRIPTEN)
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/web/output/lib/${runtime}")
+        # the size-built runtime leaves these out, and what links it must agree: allocation
+        # tracking changes the heap classes' layout, so a mismatch links and then misbehaves
+        target_compile_definitions(${target} PRIVATE DAS_HEAP_REPORT=0 DAS_TRACK_ALLOCATIONS=0
+            DAS_ENABLE_STACK_WALK=0)
         target_link_options(${target} PRIVATE -sEXPORTED_RUNTIME_METHODS=stackSave,stackRestore
             -Oz --closure=1)  # shipping: the final link for size, the JS loader minified
         set(release "${CMAKE_CURRENT_BINARY_DIR}/${dir}")
