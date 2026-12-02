@@ -40,6 +40,15 @@ def main() : bool {
     check(wgf_random_get_generator_seed(random) == 42, "its seed is the one it was made with")
     wgf_random_destroy(random)
 
+    // physics2d (Box2D): a setter's bool, and a vector returned by value (float2)
+    check(wgf_physics2d_set_units_per_meter(32.0), "units per meter set before physics starts")
+    check(wgf_physics2d_get_units_per_meter() == 32.0, "units per meter read back")
+    check(wgf_physics2d_set_gravity(0.0, 500.0), "gravity set, which starts physics")
+    let gravity = wgf_physics2d_get_gravity()
+    check(gravity.x == 0.0 && gravity.y == 500.0, "gravity read back as float2")
+    check(!wgf_physics2d_set_units_per_meter(64.0), "units per meter refused once physics has started")
+    check(WGF_BODY2D_TYPE_CHARACTER == 4, "the character body type is 4")
+
     if (failures == 0) {
         print("daslang binding test: PASS\n")
     }
