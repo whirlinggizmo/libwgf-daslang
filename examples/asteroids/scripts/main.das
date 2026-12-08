@@ -29,7 +29,7 @@ let ROCK_LARGE = 0
 let ROCK_MEDIUM = 1
 let ROCK_SMALL = 2
 
-let SHIP_LAYER = 1 // the scene's layers: the ship 1, rocks 2, bullets 4
+let SHIP_LAYER = 1 // the collision layers (the scene file sets them): the ship 1, rocks 2, bullets 4
 let BULLET_LAYER = 4
 
 // the ship
@@ -43,7 +43,7 @@ let SAFE_FOR = 2.0
 // ---- the state ---------------------------------------------------------------------------
 
 var world : uint
-var scene : uint
+var scene_file : uint
 var rock_prefabs : uint[3]
 var bullet_prefab : uint
 var explosion_prefab : uint
@@ -363,7 +363,7 @@ def take_events() {
 
 // ---- the screens -------------------------------------------------------------------------
 
-// what an autopilot reads, and waits for (ready: the scene loaded)
+// what an autopilot reads, and waits for (ready: the scene file loaded)
 def publish() {
     wgf_probe_set_value("asteroids.state", double(state))
     wgf_probe_set_value("asteroids.score", double(score))
@@ -428,7 +428,7 @@ def game_over_screen() {
 
 def store_state() {
     runtime_store_int("world", int(world))
-    runtime_store_int("scene", int(scene))
+    runtime_store_int("scene_file", int(scene_file))
     for (i in range(3)) {
         runtime_store_int("rock_prefab.{i}", int(rock_prefabs[i]))
     }
@@ -453,7 +453,7 @@ def store_state() {
 
 def load_state() {
     world = uint(runtime_load_int("world", 0))
-    scene = uint(runtime_load_int("scene", 0))
+    scene_file = uint(runtime_load_int("scene_file", 0))
     for (i in range(3)) {
         rock_prefabs[i] = uint(runtime_load_int("rock_prefab.{i}", 0))
     }
@@ -496,8 +496,8 @@ def init() {
     }
     wgf_asset_set_host("assets")
     wgf_render_set_clear_color(wgf_color_make(6, 8, 14, 255))
-    world = wgf_stage2d_create()
-    scene = wgf_scene_create("scenes/asteroids.scene")
+    world = wgf_layer2d_create()
+    scene_file = wgf_scene_file_create("scenes/asteroids.scene")
     lives = 3
     sounds_init()
     wgf_ui_set_style_color(WGF_UI_COLOR_PANEL, wgf_color_make(14, 18, 30, 230))
@@ -538,18 +538,18 @@ def tick() {
 
 [export]
 def frame() {
-    if (!ready && wgf_resource_get_status(scene) == WGF_RESOURCE_STATUS_READY) {
+    if (!ready && wgf_resource_get_status(scene_file) == WGF_RESOURCE_STATUS_READY) {
         ready = true
-        rock_prefabs[0] = wgf_scene_find_prefab(scene, "rock_large")
-        rock_prefabs[1] = wgf_scene_find_prefab(scene, "rock_medium")
-        rock_prefabs[2] = wgf_scene_find_prefab(scene, "rock_small")
-        bullet_prefab = wgf_scene_find_prefab(scene, "bullet")
-        explosion_prefab = wgf_scene_find_prefab(scene, "explosion")
-        ship_prefab = wgf_scene_find_prefab(scene, "ship")
+        rock_prefabs[0] = wgf_scene_file_find_prefab(scene_file, "rock_large")
+        rock_prefabs[1] = wgf_scene_file_find_prefab(scene_file, "rock_medium")
+        rock_prefabs[2] = wgf_scene_file_find_prefab(scene_file, "rock_small")
+        bullet_prefab = wgf_scene_file_find_prefab(scene_file, "bullet")
+        explosion_prefab = wgf_scene_file_find_prefab(scene_file, "explosion")
+        ship_prefab = wgf_scene_file_find_prefab(scene_file, "ship")
         title_field()
         wgf_ui_set_focus("play")
     }
-    wgf_stage2d_draw(world)
+    wgf_layer2d_draw(world)
     if (state == STATE_TITLE) {
         title_screen()
     } elif (state == STATE_PLAYING) {
