@@ -52,6 +52,10 @@ def main():
             text = text.replace(ENV_DEFAULT, f'{ENV_DEFAULT}\n    if(NOT wgf_daslang_default)\n'
                                 f'        set(wgf_daslang_default "{ROOT.as_posix()}")  # tools/new.py\'s checkout\n'
                                 f'    endif()')
+        if rel == Path('AGENTS.md'):
+            if '<libwgf-daslang>' not in text:
+                sys.exit("new.py: template/AGENTS.md no longer names `<libwgf-daslang>`: update new.py")
+            text = text.replace('<libwgf-daslang>', ROOT.as_posix())
         target.write_text(text, encoding='utf-8', newline='')
     print(f'new.py: {name} made in {dest}. Build it:\n'
           f'  cd {dest}\n'

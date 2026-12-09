@@ -4,8 +4,8 @@ only: it doesn't use clang or any of libwgf's tools.
 
     tools/dasbinding.py                 regenerate binding/ from binding/libwgf-api.json
     tools/dasbinding.py --from <path>   copy in a libwgf's libwgf-api.json (<path> is the libwgf, a
-                                        WGF_HOME, or the file), then regenerate: how the binding moves to a
-                                        new libwgf
+                                        WGF_HOME, or the file) and its docs/ guides, then regenerate: how
+                                        the binding moves to a new libwgf
     tools/dasbinding.py --check         binding/ is what binding/libwgf-api.json makes, or exit 1
 
 A daslang host compiles binding/module_wgf.cpp into itself, beside libwgf's
@@ -17,7 +17,8 @@ module declares:
     script passes `addr(...)`, which is unsafe);
   - each kind of handle (wgf_actor_t, ...), wgf_handle_t, and wgf_color_t as uint, 0 for none;
   - each enum as int: its values as constants under their C names (WGF_KEY_SPACE), and
-    a call that accepts or returns one through a small wrapper that casts;
+    a call that accepts or returns one through a small wrapper that casts; flags (an enum
+    libwgf-api.json marks "flags") as uint constants, which calls accept as unsigned int;
   - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls accept and return by value, as
     float2, float3, float4 and float4, through a wrapper;
   - each #define of a number, and each stock color (WGF_COLOR_RED), as a constant.
@@ -35,6 +36,8 @@ context doesn't require a module registry for it.
 """
 import json
 from pathlib import Path
+
+import llms
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'binding'
@@ -108,10 +111,11 @@ def load(path):
         functions[fn['name']] = Record(name=fn['name'], params=params, returns=fn['returns']['type'],
                                        header=fn['header'], variadic=fn['variadic'])
     return Record(
-        version=data['version'], digest=data['api_digest'],
+        path=Path(path), version=data['version'], digest=data['api_digest'],
         headers=[h['path'] for h in data['headers']],
         functions=functions,
-        enums={e['name']: Record(values=[v['name'] for v in e['values']]) for e in data['enums']},
+        enums={e['name']: Record(values=[v['name'] for v in e['values']], flags=e.get('flags', False))
+               for e in data['enums']},
         typedefs={t['name']: (t['type'], t['header']) for t in data['typedefs']},
         defines={d['name']: (d['value'], d['header']) for d in data['defines']})
 
@@ -217,6 +221,39 @@ def wrapper_text(fn, types):
     return wrap(f'inline {returns} {fn.name}(', params, ') {', '') + body + '}\n'
 
 
+DAS_NUMBERS = {  # NUMBERS' C++ spelling as daslang writes it in a script
+    'void': 'void', 'bool': 'bool', 'float': 'float', 'double': 'double', 'int32_t': 'int', 'uint32_t': 'uint',
+    'int64_t': 'int64', 'uint64_t': 'uint64', 'int8_t': 'int8', 'uint8_t': 'uint8', 'int16_t': 'int16',
+    'uint16_t': 'uint16', 'char': 'int8',
+}
+DAS_VECTORS = {'wgf_vec2_t': 'float2', 'wgf_vec3_t': 'float3', 'wgf_vec4_t': 'float4', 'wgf_quat_t': 'float4'}
+
+
+def das_type(spelling, types):
+    """A C spelling as a script sees it: `const char *` is string, a pointer `T?`, a handle or a color
+    uint, an enum int, each named type after it in a comment (`uint /*wgf_actor_t*/`)."""
+    const, base, stars = types.base(spelling)
+    if base == 'char' and stars == 1:
+        return 'string'
+    if base in DAS_VECTORS and not stars:
+        return DAS_VECTORS[base]
+    if base in types.api.enums:
+        das, note = 'int', base
+    elif base in types.uints:
+        das, note = 'uint', base if base not in ('uint32_t', 'unsigned int') else ''
+    else:
+        das, note = DAS_NUMBERS[NUMBERS[base]], ''
+    das += (' const' if const else '') + '?' * stars
+    return f'{das} /*{note}*/' if note else das
+
+
+def das_signature(fn, types):
+    """A bound call as daslang declares it: `def wgf_actor_create() : uint /*wgf_actor_t*/`."""
+    params = '; '.join(f'{param_name(p.name)} : {das_type(p.type, types)}' for p in fn.params)
+    returns = das_type(fn.returns, types)
+    return f'def {fn.name}({params})' + ('' if returns == 'void' else f' : {returns}')
+
+
 def side_effects(fn, types):
     """A call that writes through a pointer it is given changes what the script passed."""
     if any('*' in p.type and not p.type.strip().startswith('const ') for p in fn.params):
@@ -316,9 +353,11 @@ def write(api, mark):
     # constants: enum values, numeric #defines, stock colors
     cpp.append('    void constants() {\n')
     for name, enum in api.enums.items():
-        cpp.append(f'        // {name}\n')
+        # flags are uint, as the calls that accept or return them are (unsigned int), so they combine with |
+        kind = 'uint32_t' if enum.flags else 'int32_t'
+        cpp.append(f'        // {name}' + (': flags\n' if enum.flags else '\n'))
         for value in enum.values:
-            cpp.append(f'        addConstant(*this, "{value}", int32_t({value}));\n')
+            cpp.append(f'        addConstant(*this, "{value}", {kind}({value}));\n')
     for name, value in numbers(api):
         cpp.append(f'        addConstant(*this, "{name}", int32_t({name}));\n')
     for name, value in stock_colors(api):
@@ -361,6 +400,7 @@ def write(api, mark):
               '## How the types cross\n\n',
               '- **Handles** (`wgf_actor_t`, ...), `wgf_handle_t` and `wgf_color_t`: `uint`, 0 for none.\n',
               '- **Enums:** `int`. Each value is a constant under its C name: `wgf_keyboard_is_pressed(WGF_KEY_SPACE)`.\n',
+              '  Flags (an enum libwgf marks so) are `uint` constants, combined with `|`, as the calls accept them.\n',
               '- **`wgf_vec2_t`, `wgf_vec3_t`, `wgf_vec4_t`, `wgf_quat_t`** accepted or returned by value: `float2`,\n',
               '  `float3`, `float4`, and `float4` (x, y, z, w).\n',
               '- **Strings:** `string`. A string a call returns is libwgf\'s: copy it to keep it past the next call.\n',
@@ -378,11 +418,14 @@ def write(api, mark):
     readme += [f'\n`{t}`: {why}.\n' for t, why in sorted(SKIPPED_TYPES.items())
                if any(why_call == f'accepts or returns `{t}`' for why_call in skipped.values())]
     readme.append(f'\n{len(calls)} calls bound.\n')
-    return {
+    files = {
         OUT / 'module_wgf.cpp': ''.join(cpp),
         OUT / 'wgf_aot.h': ''.join(aot),
         OUT / 'README.md': ''.join(readme),
     }
+    by_name = {fn.name: fn for fn in calls}
+    files.update(llms.write(api.path, set(by_name), lambda f: das_signature(by_name[f['name']], types), mark))
+    return files
 
 
 def mark(api):
@@ -407,6 +450,12 @@ def main():
             if args.check:
                 raise DasError('--from and --check: check binding/libwgf-api.json, or copy in a new one')
             shutil.copyfile(source, API)
+            # libwgf's language-neutral guides, staged beside it, for the guides file (tools/llms.py)
+            docs = source.parent / 'docs'
+            for file, _, _ in llms.LIBWGF_GUIDES:
+                if (docs / file).exists():
+                    llms.LIBWGF_DOCS.mkdir(exist_ok=True)
+                    shutil.copyfile(docs / file, llms.LIBWGF_DOCS / file)
         api = load(API)
         files = write(api, mark(api))
     except (DasError, OSError, KeyError, ValueError) as e:

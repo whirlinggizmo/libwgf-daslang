@@ -19,6 +19,7 @@ def main() : bool {
     // an enum value and a stock color, both constants: an enum crosses as int, a color as uint
     check(wgf_color_get(WGF_COLOR_STOCK_RED) == WGF_COLOR_RED, "the stock red is WGF_COLOR_RED")
     check(wgf_color_get_red(wgf_color_make(12, 34, 56, 255)) == 12, "a color's red")
+    check((WGF_WINDOW_FLAG_MSAA | WGF_WINDOW_FLAG_VSYNC_OFF) == 6u, "flags are uint, and combine with |")
 
     // a vector given by value: float2
     let cs = wgf_trig_cos_sin(0.0)

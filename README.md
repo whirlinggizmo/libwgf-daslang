@@ -6,6 +6,10 @@ reload while developing and a standalone release without a compiler in it. It is
 between the two: neither daslang nor libwgf knows the other, and everything that requires both
 is here.
 
+For an agent writing an application: `llms.txt`, the index of what libwgf has, by what a game
+does with it, in daslang's names and types, which links the guides (`llms-medium.txt`) and every call
+with its comment (`llms-full.txt`). `tools/dasbinding.py` writes all three.
+
 ## What it requires
 
 - **A built daslang tree** (`DASLANG_DIR`), from the `patched` branch of
@@ -91,12 +95,13 @@ build must put libwgf's notices beside its executables. Every build is CMake's.
 
 | path | what |
 |---|---|
+| `llms.txt`, `llms-medium.txt`, `llms-full.txt` | generated: the index for agents, the guides, and everything with every call's daslang signature (`tools/llms.py`, which `dasbinding.py` runs) |
 | `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a `<WGF_HOME>/libwgf-api.json`) |
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
-| `tools/` | `dasbinding.py` (the generator), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
+| `tools/` | `dasbinding.py` (the generator) and `llms.py` (its index for agents), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |
 | `examples/` | `hello`, and `asteroids` (libwgf's game) |
-| `template/` | `hellowgf`, an app to copy and rename |
+| `template/` | `hellowgf`, an app to copy and rename, with an `AGENTS.md` naming the index |
 | `docs/` | `CONVENTIONS.md`: how this repository is written (prose rules) and its tooling; `AGENTS.md` and `CLAUDE.md` point coding agents to it |
 
 ## License

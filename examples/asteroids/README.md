@@ -20,7 +20,7 @@ The web build is `../../README.md`'s; its pages are `build-web/web/` and
 `build-web/web-release/`, each with the assets beside it.
 
 - `scripts/main.das`: the game. The ecs moves, wraps, ages, and overlaps everything (the
-  scene's prefabs); the script sets intent and keeps the score. Where libwgf's game has
+  scene file's prefabs); the script sets intent and keeps the score. Where libwgf's game has
   behavior classes its runtime drives, `take_events()` collects the world's events each tick and
   calls the ship's and the rocks' functions.
 - `scripts/sounds.das`: the sounds, a few voices of each.

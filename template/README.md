@@ -8,6 +8,9 @@ The app is only its scripts and a `CMakeLists.txt`. libwgf-daslang builds and ru
 `wgf_daslang_app` in `<libwgf-daslang>/host/wgf_daslang.cmake`. Its `README.md` says what that
 builds and what the scripts can use, and its `binding/README.md` how types cross.
 
+`AGENTS.md` (which `CLAUDE.md` imports) is for a coding agent: it names the binding's index,
+`<libwgf-daslang>/llms.txt`, to read before writing what a game usually requires.
+
 ## Build and run
 
 ```
