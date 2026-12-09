@@ -6,11 +6,13 @@ and run by libwgf-daslang's host. The README states how it is built, run, and re
 ## Before writing something a game usually requires
 
 Read the binding's index, `<libwgf-daslang>/llms.txt`: what libwgf has, a line a header, by what
-a game does with it, with each header's calls, how values cross between daslang and libwgf, and
-what the host calls in a script. A health bar over a character, a menu drawn from the game's art,
+a game does with it, how values cross between daslang and libwgf, and what the host calls in a
+script. A health bar over a character, a menu drawn from the game's art,
 a pause menu, a level in a file, a camera that follows, a timer's ease: each is a call. Write it
 yourself only when the index doesn't have it.
 
+- `<libwgf-daslang>/llms-calls.txt` is every call's name, by header: search it for the header
+  (`## wgf_actor.h`) to find what to call.
 - `<libwgf-daslang>/llms-full.txt` is every call as a daslang signature with its comment. It is
   large: search it for the header (`## wgf_actor.h`), don't read it whole.
 - `<libwgf-daslang>/llms-medium.txt` is the guides: the scripts, the build, hot reload, a release.

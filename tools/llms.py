@@ -4,12 +4,14 @@ order, the worked lines) and this repository's own docs. tools/dasbinding.py wri
 repository's root, and its --check reports them stale. Standard library only.
 
     llms.txt         the index: what a daslang script is and how values cross, "How do I...",
-                     then a line a header by what a game does with it, its calls and constants
+                     then a line a header by what a game does with it and its constants
+    llms-calls.txt   every call's name, by header: what a script writes, searched, not loaded
     llms-medium.txt  the guides: this repository's docs an application's developer reads, whole
     llms-full.txt    the index, the guides, and every call as a daslang signature with its comment
 
 A daslang script calls libwgf by its C names, so the worked lines are used as they are and the
-index lists each header's calls: the names are what the script writes. libwgf states the
+calls file is the names a script writes. The index is loaded whole by every session, so it is kept
+to a line a header; the names, 60% of it when they were in it, are searched. libwgf states the
 shared parts (docs/BINDINGS.md); the parts here are what a daslang script does differently.
 """
 import json
@@ -19,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LIBWGF = 'https://github.com/whirlinggizmo/libwgf/blob/main/'  # what libwgf's header comments cite
 DASLANG_SKILL = 'https://github.com/GaijinEntertainment/daScript/tree/master/skills/daslang'
-FILES = ('llms.txt', 'llms-medium.txt', 'llms-full.txt')
+FILES = ('llms.txt', 'llms-calls.txt', 'llms-medium.txt', 'llms-full.txt')
 
 # the guides, whole: (the file, a section's heading or None for the whole file, its title there)
 GUIDES = [
@@ -74,13 +76,14 @@ value, stock color, and numeric `#define` is a constant under its C name (`WGF_K
 libwgf {version}, API {digest}.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game \
-usually requires; it is likely a call. Each header's line states what it is for and lists its calls, by their \
-names less the header's prefix (`wgf_actor_` and `set_position` is `wgf_actor_set_position`), and its constants. \
-Each call's daslang signature and its comment are in the full file, under the header's name: search \
-llms-full.txt for `## wgf_actor.h`; don't read it whole.
+usually requires; it is likely a call. Each header's line states what it is for and names its constants. \
+Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each \
+under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
 - [The guides](llms-medium.txt): an application's scripts and build, what the host calls, hot reload, a \
 release, the web, and Asteroids, a whole game.
+- [The calls](llms-calls.txt): every call's name, by header, less the header's prefix (`wgf_actor_` and \
+`set_position` is `wgf_actor_set_position`).
 - [Everything](llms-full.txt): this index, the guides, and every call as a daslang signature with its comment.
 - [daslang, the language]({skill}): its agents' guide, `SKILL.md` first, then `references/`. Every script \
 here is `options gen2`.
@@ -168,21 +171,24 @@ class Api:
         self.signature = signature
 
 
+def calls_line(api, path):
+    """A header's calls, by their names less its prefix: `wgf_actor_`: create, destroy; also `wgf_x`."""
+    calls = [f['name'] for f in api.calls[path]]
+    prefix = f'wgf_{stem_of(path)}_'
+    own = [c[len(prefix):] for c in calls if c.startswith(prefix)]
+    other = [c for c in calls if not c.startswith(prefix)]
+    said = []
+    if own:
+        said.append(f'`{prefix}`: ' + ', '.join(own))
+    if other:
+        said.append(', '.join(f'`{c}`' for c in other))
+    return '; also '.join(said)
+
+
 def header_line(api, h):
-    """A header's line in the index: its name, its purpose, its calls and its constants."""
+    """A header's line in the index: its name, its purpose, and its constants (its calls are the calls file's)."""
     path, name = h['path'], Path(h['path']).name
     parts = [f'- `{name}`: {h["purpose"]}' if h['purpose'] else f'- `{name}`']
-    calls = [f['name'] for f in api.calls[path]]
-    if calls:
-        prefix = f'wgf_{stem_of(path)}_'
-        own = [c[len(prefix):] for c in calls if c.startswith(prefix)]
-        other = [c for c in calls if not c.startswith(prefix)]
-        said = []
-        if own:
-            said.append(f'`{prefix}`: ' + ', '.join(own))
-        if other:
-            said.append(', '.join(f'`{c}`' for c in other))
-        parts.append(' Calls ' + '; also '.join(said) + '.')
     constants = []
     for e in api.enums.get(path, []):
         values = [v['name'] for v in e['values']]
@@ -320,6 +326,21 @@ def full(api, index_text, guides_text, mark):
     return text
 
 
+def calls(api, mark):
+    """Every bound call's name, by header in the index's order, less the header's prefix."""
+    lines = ['# libwgf for daslang: the calls', '',
+             '> Every call a script makes, by its header, in the index\'s groups (llms.txt). A name is the header\'s '
+             'prefix and the word after it: `wgf_actor_` and `set_position` is `wgf_actor_set_position`. Each '
+             'call\'s daslang signature and comment are in llms-full.txt, under the same heading.']
+    for title in api.index['groups']:
+        lines += ['', f'## {title}']
+        for h in sorted((h for h in api.headers if h['group'] == title), key=lambda h: Path(h['path']).name):
+            if api.calls[h['path']]:
+                lines += ['', f'### {Path(h["path"]).name}', '', calls_line(api, h['path'])]
+    lines += ['', mark]
+    return '\n'.join(lines) + '\n'
+
+
 def write(path, bound, signature, mark, root=ROOT):
     """{path: text} for the three files, from libwgf-api.json at `path`; `bound` is the set of calls the
     module binds, `signature(record)` a call's daslang signature."""
@@ -327,5 +348,6 @@ def write(path, bound, signature, mark, root=ROOT):
     marked = f'<!-- {mark} -->'
     index_text = index(api, marked)
     guides_text = guides(marked, root)
-    return {root / 'llms.txt': index_text, root / 'llms-medium.txt': guides_text,
+    return {root / 'llms.txt': index_text, root / 'llms-calls.txt': calls(api, marked),
+            root / 'llms-medium.txt': guides_text,
             root / 'llms-full.txt': full(api, index_text, guides_text, marked)}
