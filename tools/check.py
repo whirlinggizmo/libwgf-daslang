@@ -12,6 +12,8 @@
              build/check/newapp) and checked the same way
   asteroids  examples/asteroids built the same way, and its playthrough (autopilot/) flown
              on its dev host and its release: every expectation must hold
+  ports      the ports of libwgf's examples for its index's worked lines (PORTS), each checked
+             as hello is
 Each app's build must also put libwgf's notices beside its executables (libwgf-THIRD_PARTY_NOTICES.md).
 
 --daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's dist/), to
@@ -29,7 +31,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build' / 'check'
-STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids')
+STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids', 'ports')
+# libwgf's examples ported for the worked lines of llms.txt: (the folder in examples/, its target)
+PORTS = (('ui-pinned', 'ui_pinned'), ('gfx-model', 'gfx_model'), ('ecs-scene-from-file', 'ecs_scene_from_file'),
+         ('ecs-scenes', 'ecs_scenes'))
 TAIL = 30  # lines of a failure's output shown
 CONFIG = 'Release'  # the builds' CMAKE_BUILD_TYPE (--debug: Debug)
 
@@ -136,6 +141,13 @@ def step_asteroids(das, wgf):
     return run_app('asteroids', game, 'asteroids', das, wgf, game / 'autopilot' / 'playthrough.autopilot')
 
 
+def step_ports(das, wgf):
+    passed = True
+    for folder, target in PORTS:
+        passed = run_app(folder, ROOT / 'examples' / folder, target, das, wgf) and passed
+    return passed
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
@@ -157,7 +169,7 @@ def main():
     if not sys.platform.startswith('linux'):
         ap.error('Linux only for now')
     steps = {'generated': step_generated, 'binding': step_binding, 'hello': step_hello, 'template': step_template,
-             'asteroids': step_asteroids}
+             'asteroids': step_asteroids, 'ports': step_ports}
     passed = True
     for name in args.only or STEPS:
         passed = steps[name](das, wgf) and passed

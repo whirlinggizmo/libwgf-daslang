@@ -38,7 +38,9 @@ include(<libwgf-daslang>/host/wgf_daslang.cmake)
 wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside each executable
 ```
 
-`examples/hello/` is one, `examples/asteroids/` a game, and `template/` is the same app set up to be copied out and renamed:
+`examples/hello/` is one, `examples/asteroids/` a game; `examples/ui-pinned/`, `gfx-model/`,
+`ecs-scene-from-file/` and `ecs-scenes/` are libwgf's examples ported, one for each worked line of
+`llms.txt` that libwgf shows with an example; and `template/` is the same app set up to be copied out and renamed:
 `python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
 Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its executables, as
@@ -88,7 +90,8 @@ daslang tree and a libwgf with `release-headless` staged (`debug-headless` with 
 checks the libwgf's `libwgf-api.json` is the binding's, builds the
 test host (`test/`) and runs its script, and builds `examples/hello` and a copy of `template/` made
 by `tools/new.py`, and runs each one's dev host and release for 30 headless frames, every function
-of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both. Each
+of the dev host AOT; and builds `examples/asteroids` and flies its playthrough on both, and checks the four ports as
+`examples/hello` is. Each
 build must put libwgf's notices beside its executables. Every build is CMake's.
 
 ## Layout
@@ -100,7 +103,7 @@ build must put libwgf's notices beside its executables. Every build is CMake's.
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
 | `tools/` | `dasbinding.py` (the generator) and `llms.py` (its index for agents), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
 | `test/` | the binding's test host and script |
-| `examples/` | `hello`, and `asteroids` (libwgf's game) |
+| `examples/` | `hello`, `asteroids` (libwgf's game), and libwgf's `ui-pinned`, `gfx-model`, `ecs-scene-from-file` and `ecs-scenes`, ported; each `assets/CREDITS.md` states where its files are from |
 | `template/` | `hellowgf`, an app to copy and rename, with an `AGENTS.md` naming the index |
 | `docs/` | `CONVENTIONS.md`: how this repository is written (prose rules) and its tooling; `AGENTS.md` and `CLAUDE.md` point coding agents to it |
 

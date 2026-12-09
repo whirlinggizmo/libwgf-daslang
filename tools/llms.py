@@ -49,6 +49,14 @@ EXAMPLES = [
     ('examples/hello/scripts/main.das', 'a window, text, and hot reload: the smallest application'),
     ('examples/asteroids/scripts/main.das', 'libwgf\'s Asteroids, on a scene file\'s prefabs, its events polled, its '
      'state retained across a reload, flown by an autopilot'),
+    ('examples/ui-pinned/scripts/main.das', 'a name tag and a health bar over each walker in 3D, skinned from '
+     'the game\'s art, placed where its head shows; a damage number drawn at a projected point'),
+    ('examples/gfx-model/scripts/main.das', 'a glTF model on a lit layer, its parts found by name (the wheels '
+     'turn, the headlights switch), and a camera that circles or flies'),
+    ('examples/ecs-scene-from-file/scripts/main.das', 'a title and a pause menu, each a whole scene from a file, '
+     'pushed and popped on the stage'),
+    ('examples/ecs-scenes/scripts/main.das', 'scenes built in code: a title, play, a pause menu over it, and game '
+     'over, changed through each transition'),
     ('template/scripts/main.das', 'what `tools/new.py` copies'),
 ]
 
@@ -201,8 +209,10 @@ def index(api, mark):
     scripts = {path: (ROOT / path).read_text(encoding='utf-8') for path, _ in EXAMPLES}
     for entry in api.index['how']:
         note = f' {NOTES[entry["task"]]}.' if entry['task'] in NOTES else ''
-        # a script of ours that makes the line's first call, the one the line is about
-        ours = [path for path, text in scripts.items() if entry['calls'] and f'{entry["calls"][0]}(' in text]
+        # our port of the libwgf example the line names (the same folder name), or else a script of ours that
+        # makes the line's first call, the one the line is about
+        ours = [path for path in scripts if Path(path).parts[-3] == entry['example']]
+        ours = ours or [path for path, text in scripts.items() if entry['calls'] and f'{entry["calls"][0]}(' in text]
         # only a script of ours that makes one of its calls: entry['example'] names libwgf's C example, which is
         # for this binding's author (the one to port), never a user's link
         shown = (' Example: ' + ', '.join(f'[{Path(p).parts[-3]}]({p})' for p in ours) + '.') if ours else ''

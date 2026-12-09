@@ -29,13 +29,13 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 ## How do I...
 
-- **A health bar or a name tag over a character**: the UI placed each frame where the actor shows: `wgf_layer2d_world_to_screen` in 2D or `wgf_camera3d_world_to_screen` in 3D, then `wgf_ui_set_position` and `wgf_ui_progress`, the bar's size the style's (`wgf_ui_set_style_value`).
-- **Buttons, panels, and bars drawn from the game's own art (nine-slice)**: a skin a widget: `wgf_ui_set_skin`, `wgf_ui_set_skin_borders`, `wgf_ui_set_skin_patch`.
-- **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`).
-- **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find` and `wgf_layer3d_find` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das).
-- **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_instantiate` for content, `wgf_prefab_spawn` for what is created during play.
+- **A health bar or a name tag over a character**: the UI placed each frame where the actor shows: `wgf_layer2d_world_to_screen` in 2D or `wgf_camera3d_world_to_screen` in 3D, then `wgf_ui_set_position` and `wgf_ui_progress`, the bar's size the style's (`wgf_ui_set_style_value`). Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
+- **Buttons, panels, and bars drawn from the game's own art (nine-slice)**: a skin a widget: `wgf_ui_set_skin`, `wgf_ui_set_skin_borders`, `wgf_ui_set_skin_patch`. Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
+- **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`). Example: [gfx-model](examples/gfx-model/scripts/main.das).
+- **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find` and `wgf_layer3d_find` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
+- **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_instantiate` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
-- **A title screen, game over, the next level**: scenes on the stage: `wgf_stage_push_scene`, `wgf_stage_pop_scene`, `wgf_stage_replace_scene`, with a transition (`wgf_stage_set_transition`) and a loading scene (`wgf_stage_set_loading_scene`).
+- **A title screen, game over, the next level**: scenes on the stage: `wgf_stage_push_scene`, `wgf_stage_pop_scene`, `wgf_stage_replace_scene`, with a transition (`wgf_stage_set_transition`) and a loading scene (`wgf_stage_set_loading_scene`). Example: [ecs-scenes](examples/ecs-scenes/scripts/main.das).
 - **One layout for a phone and a desktop**: `wgf_presentation_set`: a design size fitted to any window, and the safe area for a HUD (`wgf_presentation_get_safe_visible`). Example: [asteroids](examples/asteroids/scripts/main.das).
 - **Check the game without watching it**: an autopilot file plays it headless, expecting on what the game publishes with `wgf_probe_set_value` and `wgf_probe_set_text`. In daslang, `configure()` calls `wgf_app_enable_autopilot()`, and `LIBWGF_AUTOPILOT=<file> build/<app>` flies the file on the dev host or the release. Example: [asteroids](examples/asteroids/scripts/main.das).
 
@@ -177,6 +177,10 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - [hello](examples/hello/scripts/main.das): a window, text, and hot reload: the smallest application.
 - [asteroids](examples/asteroids/scripts/main.das): libwgf's Asteroids, on a scene file's prefabs, its events polled, its state retained across a reload, flown by an autopilot.
+- [ui-pinned](examples/ui-pinned/scripts/main.das): a name tag and a health bar over each walker in 3D, skinned from the game's art, placed where its head shows; a damage number drawn at a projected point.
+- [gfx-model](examples/gfx-model/scripts/main.das): a glTF model on a lit layer, its parts found by name (the wheels turn, the headlights switch), and a camera that circles or flies.
+- [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das): a title and a pause menu, each a whole scene from a file, pushed and popped on the stage.
+- [ecs-scenes](examples/ecs-scenes/scripts/main.das): scenes built in code: a title, play, a pause menu over it, and game over, changed through each transition.
 - [template](template/scripts/main.das): what `tools/new.py` copies.
 
 # libwgf for daslang: the guides
@@ -196,7 +200,9 @@ include(<libwgf-daslang>/host/wgf_daslang.cmake)
 wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside each executable
 ```
 
-`examples/hello/` is one, `examples/asteroids/` a game, and `template/` is the same app set up to be copied out and renamed:
+`examples/hello/` is one, `examples/asteroids/` a game; `examples/ui-pinned/`, `gfx-model/`,
+`ecs-scene-from-file/` and `ecs-scenes/` are libwgf's examples ported, one for each worked line of
+`llms.txt` that libwgf shows with an example; and `template/` is the same app set up to be copied out and renamed:
 `python3 tools/new.py <dir> [--name NAME]` does that, naming it for `<dir>` by default.
 
 Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its executables, as
