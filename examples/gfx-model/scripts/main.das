@@ -49,6 +49,7 @@ def configure() {
     wgf_window_set_size(1000, 600)
     wgf_window_set_flags(WGF_WINDOW_FLAG_MSAA)
     wgf_window_set_resizable(true)
+    wgf_app_enable_gltf() // the toy car is a glTF file: without it, wgf_mesh_create returns 0
     wgf_debug_show_fps(0u, 12.0, 10.0, 16.0, wgf_color_make(0, 255, 0, 255))
 }
 

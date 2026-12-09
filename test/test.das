@@ -41,7 +41,9 @@ def main() : bool {
     check(wgf_random_get_generator_seed(random) == 42, "its seed is the one it was made with")
     wgf_random_destroy(random)
 
-    // physics2d (Box2D): a setter's bool, and a vector returned by value (float2)
+    // physics2d (Box2D): a setter's bool, and a vector returned by value (float2); off until enabled
+    check(!wgf_app_is_physics2d_enabled(), "physics2d off before its enable")
+    check(wgf_app_enable_physics2d(), "physics2d enabled")
     check(wgf_physics2d_set_units_per_meter(32.0), "units per meter set before physics starts")
     check(wgf_physics2d_get_units_per_meter() == 32.0, "units per meter read back")
     check(wgf_physics2d_set_gravity(0.0, 500.0), "gravity set, which starts physics")

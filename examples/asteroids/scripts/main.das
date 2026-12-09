@@ -486,6 +486,7 @@ def configure() {
     wgf_presentation_set(WGF_PRESENTATION_MODE_FIT, WIDTH, HEIGHT)
     wgf_presentation_set_bar_color(wgf_color_make(2, 3, 6, 255))
     wgf_app_enable_autopilot() // LIBWGF_AUTOPILOT can fly it (autopilot/)
+    wgf_app_enable_emitters() // the ship's flame and the explosions (the scene file's emitter2d lines)
 }
 
 [export]
