@@ -23,7 +23,6 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - A handle of any kind (`wgf_actor_t`, `wgf_texture_t`, ...) and a color (`wgf_color_t`) are `uint`; 0 is none. `wgf_handle_is_alive` is what code that expects a handle may be dead queries first.
 - An enum is `int`: pass its constant (`WGF_KEY_SPACE`). Flags are `uint` constants, combined with `|` (`WGF_WINDOW_FLAG_MSAA | WGF_WINDOW_FLAG_VSYNC_OFF`), as the calls that accept them are; the index marks each set.
-- A constant is a daslang constant (`WGF_COLOR_RED`), except the global generator: `WGF_RNG_GLOBAL` is `wgf_rng_get_global()`, which returns 0 before the library starts.
 - A vector or a quaternion accepted or returned by value is `float2`, `float3`, or `float4` (x, y, z, w).
 - Text is `string`. A string a call returns is libwgf's until the next call changes it: `clone_string` it to retain it.
 - An array a call reads or fills, and an out-parameter, is a pointer (`float?`, `int?`, `uint?`, `uint8?`): pass `unsafe(addr(a[0]))` and the count, as the header states it (floats, ints, or bytes).
@@ -168,7 +167,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - `wgf_mat4.h`: A 4 by 4 matrix: 16 floats, column by column (m[column * 4 + row]), without padding.
 - `wgf_quat.h`: A rotation, as a unit quaternion: 4 floats, x y z w, without padding.
-- `wgf_rng.h`: Random numbers from seeded generators, so a run can be repeated.
+- `wgf_rng.h`: Random numbers from seeded generators, so a run can be repeated. Constants: `WGF_RNG_GLOBAL`.
 - `wgf_scalar.h`: Math on single numbers that a game would otherwise write for itself.
 - `wgf_trig.h`: Trigonometry with the same bits on every target, so a simulation started from the same numbers runs the same natively and in a browser.
 - `wgf_vec2.h`: A vector of 2 floats, in order, without padding.
@@ -11886,8 +11885,8 @@ A generator is a sequence of numbers that starts from a seed. The same seed yiel
 same numbers in the same order on every platform. Each generator is PCG32, O'Neill's
 permuted congruential generator.
 
-The global generator (WGF_RNG_GLOBAL) is the application's sequence. It is made when
-the library starts and seeded from the clock, unless an autopilot run sets the seed with
+The global generator (WGF_RNG_GLOBAL) is the application's sequence. It is made on first
+use, before the library starts or after, and seeded from the clock, unless an autopilot run sets the seed with
 its `seed` line. So an autopilot run is the same run everywhere. Simulation that must
 replay draws from it. Effects that only look random, such as a particle's spin, may
 draw from it too.
@@ -11907,8 +11906,7 @@ def wgf_rng_create(seed : int) : uint /*wgf_rng_t*/
 // and for a handle that isn't a generator.
 def wgf_rng_destroy(rng : uint /*wgf_rng_t*/) : bool
 
-// Returns the global generator, the application's sequence. Returns 0 before the library
-// starts.
+// Returns the global generator, the application's sequence.
 def wgf_rng_get_global() : uint /*wgf_rng_t*/
 
 // Sets or gets a generator's seed. The setter starts its sequence again from `seed`. The
@@ -11941,6 +11939,9 @@ def wgf_rng_next_int(rng : uint /*wgf_rng_t*/; min : int; max : int) : int
 // Returns how many were shuffled. Returns 0 if `values` is NULL, and for a handle that
 // isn't a generator.
 def wgf_rng_shuffle(rng : uint /*wgf_rng_t*/; values : int?; count : int) : int
+
+// constants
+WGF_RNG_GLOBAL
 ```
 
 ## wgf_scalar.h

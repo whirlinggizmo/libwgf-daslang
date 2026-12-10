@@ -80,15 +80,15 @@ def rock_points(size : int) : int {
 
 def rock_spawn_toward(size : int; x, y, angle : float) : uint {
     let rock = wgf_prefab_spawn_at(rock_prefabs[size], world, x, y, 0.0, 0.0)
-    let speed = rock_speed(size) * wgf_rng_next_range(wgf_rng_get_global(), 0.7, 1.3)
+    let speed = rock_speed(size) * wgf_rng_next_range(WGF_RNG_GLOBAL, 0.7, 1.3)
     wgf_motion_set_velocity(rock, cos(angle) * speed, sin(angle) * speed, 0.0)
-    wgf_motion_set_spin(rock, 0.0, 0.0, wgf_rng_next_range(wgf_rng_get_global(), -1.5, 1.5))
+    wgf_motion_set_spin(rock, 0.0, 0.0, wgf_rng_next_range(WGF_RNG_GLOBAL, -1.5, 1.5))
     wgf_behavior_set_param(rock, wgf_actor_find_behavior(rock, "Rock"), "size", "{size}")
     return rock
 }
 
 def rock_spawn(size : int; x, y : float) : uint {
-    return rock_spawn_toward(size, x, y, wgf_rng_next_range(wgf_rng_get_global(), 0.0, PI * 2.0))
+    return rock_spawn_toward(size, x, y, wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, PI * 2.0))
 }
 
 def rock_size(rock : uint) : int {
@@ -98,11 +98,11 @@ def rock_size(rock : uint) : int {
 // The world's CREATED event for a Rock behavior: its outline, jagged at random.
 def rock_on_create(rock : uint) {
     let radius = rock_radius(rock_size(rock))
-    let corners = 9 + wgf_rng_next_int(wgf_rng_get_global(), 0, 3)
+    let corners = 9 + wgf_rng_next_int(WGF_RNG_GLOBAL, 0, 3)
     var points : float[24]
     for (i in range(corners)) {
         let a = float(i) / float(corners) * PI * 2.0
-        let r = radius * wgf_rng_next_range(wgf_rng_get_global(), 0.72, 1.08)
+        let r = radius * wgf_rng_next_range(WGF_RNG_GLOBAL, 0.72, 1.08)
         points[i * 2] = cos(a) * r
         points[i * 2 + 1] = sin(a) * r
     }
@@ -134,9 +134,9 @@ def rock_split(rock : uint) {
     bang(size)
     wgf_actor_destroy(rock, WGF_ACTOR_DESTROY_CHILDREN)
     if (size != ROCK_SMALL) {
-        let heading = wgf_rng_next_range(wgf_rng_get_global(), 0.0, PI * 2.0)
+        let heading = wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, PI * 2.0)
         rock_spawn_toward(size + 1, at.x, at.y, heading)
-        rock_spawn_toward(size + 1, at.x, at.y, heading + PI * wgf_rng_next_range(wgf_rng_get_global(), 0.6, 1.4))
+        rock_spawn_toward(size + 1, at.x, at.y, heading + PI * wgf_rng_next_range(WGF_RNG_GLOBAL, 0.6, 1.4))
     }
 }
 
@@ -255,20 +255,20 @@ def next_wave() {
     for (_ in range(3 + wave)) {
         // at an edge, away from the ship in the middle, the random numbers drawn in the
         // Haxe game's order, so a seeded run matches it
-        let side = wgf_rng_next_int(wgf_rng_get_global(), 0, 3)
+        let side = wgf_rng_next_int(WGF_RNG_GLOBAL, 0, 3)
         var x = 0.0
         var y = 0.0
         if (side == 1) {
             x = float(WIDTH)
         }
         if (side > 1) {
-            x = wgf_rng_next_range(wgf_rng_get_global(), 0.0, float(WIDTH))
+            x = wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, float(WIDTH))
         }
         if (side == 3) {
             y = float(HEIGHT)
         }
         if (side < 2) {
-            y = wgf_rng_next_range(wgf_rng_get_global(), 0.0, float(HEIGHT))
+            y = wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, float(HEIGHT))
         }
         rock_spawn(ROCK_LARGE, x, y)
     }
@@ -307,8 +307,8 @@ def title_field() {
     wgf_world_clear()
     ship_on_destroy()
     for (_ in range(6)) {
-        let x = wgf_rng_next_range(wgf_rng_get_global(), 0.0, float(WIDTH))
-        let y = wgf_rng_next_range(wgf_rng_get_global(), 0.0, float(HEIGHT))
+        let x = wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, float(WIDTH))
+        let y = wgf_rng_next_range(WGF_RNG_GLOBAL, 0.0, float(HEIGHT))
         rock_spawn(ROCK_LARGE, x, y)
     }
 }

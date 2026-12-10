@@ -27,8 +27,8 @@ Module::Initialize();
 - **Strings:** `string`. A string a call returns is libwgf's: copy it to keep it past the next call.
 - **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes
   `addr(...)`, which is unsafe.
-- **Constants:** each enum value, each numeric constant, and each stock color (`WGF_COLOR_RED`).
-  `WGF_RNG_GLOBAL` is state the library has once it starts: a script calls `wgf_rng_get_global()`.
+- **Constants:** each enum value, each numeric constant, each stock color (`WGF_COLOR_RED`), and
+  the global generator (`WGF_RNG_GLOBAL`).
 
 ## AOT and standalone contexts
 

@@ -21,8 +21,8 @@ module declares:
     libwgf-api.json marks "flags") as uint constants, which calls accept as unsigned int;
   - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls accept and return by value, as
     float2, float3, float4 and float4, through a wrapper;
-  - each of libwgf-api.json's constants that is a number, or a call over constants (the stock
-    colors: WGF_COLOR_RED), as a constant; one that is a call alone (WGF_RNG_GLOBAL) is its call.
+  - each of libwgf-api.json's constants, a number or a call (WGF_COLOR_RED, WGF_RNG_GLOBAL), as a
+    constant.
 A call it can't express (a callback, an untyped pointer) is in SKIPPED, with why, and a call
 that accepts or returns a type in SKIPPED_TYPES is left out with the type's reason. A type it
 doesn't know stops it, named.
@@ -264,23 +264,18 @@ def side_effects(fn, types):
 
 
 def constants(api, types):
-    """(name, C++ type, C++ expression) for each constant: a number as its value; a call over
-    constant arguments (WGF_COLOR_RED, wgf_color_get(WGF_COLOR_STOCK_RED)) as that call, made once
-    when the module is created. A call without arguments reads state the library has only once
-    it starts (WGF_RNG_GLOBAL, wgf_rng_get_global(): 0 before), so it isn't a constant: a script
-    makes the call, which is bound."""
+    """(name, C++ type, C++ expression) for each constant: a number as its value; a call
+    (WGF_COLOR_RED, wgf_color_get(WGF_COLOR_STOCK_RED); WGF_RNG_GLOBAL, wgf_rng_get_global()) as
+    that call, made once when the module is created. libwgf states each such call's value is the
+    same before the library starts as after."""
     for c in api.constants:
         types.check(c.type, c.name)
         kind = 'uint32_t' if types.base(c.type)[1] in types.uints else NUMBERS[c.type]
         if c.call is None:
             yield c.name, kind, str(c.value)
-        elif c.args:
+        else:
             yield c.name, kind, f'{c.call}({", ".join(c.args)})'
 
-
-def call_constants(api):
-    """The constants a script reaches by their call: {name: call}."""
-    return {c.name: c.call for c in api.constants if c.call is not None and not c.args}
 
 
 def write(api, mark):
@@ -412,9 +407,8 @@ def write(api, mark):
               '- **Strings:** `string`. A string a call returns is libwgf\'s: copy it to keep it past the next call.\n',
               '- **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes\n',
               '  `addr(...)`, which is unsafe.\n',
-              '- **Constants:** each enum value, each numeric constant, and each stock color (`WGF_COLOR_RED`).\n',
-              ''.join(f'  `{name}` is state the library has once it starts: a script calls `{call}()`.\n'
-                      for name, call in call_constants(api).items()) + '\n',
+              '- **Constants:** each enum value, each numeric constant, each stock color (`WGF_COLOR_RED`), and\n',
+              '  the global generator (`WGF_RNG_GLOBAL`).\n\n',
               '## AOT and standalone contexts\n\n',
               '`wgf_aot.h` is what daslang\'s generated C++ includes to call the module (its `aotRequire`),\n',
               'with the wrappers inline. `module_wgf.cpp` names every call, so an executable that links it\n',

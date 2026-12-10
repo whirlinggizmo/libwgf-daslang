@@ -762,6 +762,7 @@ private:
         addConstant(*this, "WGF_FRAME_STAT_COST_P95", int32_t(WGF_FRAME_STAT_COST_P95));
         addConstant(*this, "WGF_FRAME_STAT_COST_SLOWEST", int32_t(WGF_FRAME_STAT_COST_SLOWEST));
         addConstant(*this, "WGF_LOG_FORMAT_MAX", int32_t(2048));
+        addConstant(*this, "WGF_RNG_GLOBAL", uint32_t(wgf_rng_get_global()));
         addConstant(*this, "WGF_COLOR_BEIGE", uint32_t(wgf_color_get(WGF_COLOR_STOCK_BEIGE)));
         addConstant(*this, "WGF_COLOR_BLACK", uint32_t(wgf_color_get(WGF_COLOR_STOCK_BLACK)));
         addConstant(*this, "WGF_COLOR_BLANK", uint32_t(wgf_color_get(WGF_COLOR_STOCK_BLANK)));
