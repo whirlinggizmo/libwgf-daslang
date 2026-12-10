@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 1164e398574fd09d.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API cf2f1bfd6b3f08fb.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -15,7 +15,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `main.das` exports what the host calls, each `[export] def`: `configure()` before the window opens (its title, size, and `wgf_app_enable_autopilot()`), `init()` once it is open (again after each reload), `tick()` at the fixed rate, `frame()` every frame (the one a script must have: draw there), `shutdown()` at the end, and `before_reload()` on the old script before a reload replaces it. libwgf owns the loop: `wgf_app_run` isn't bound, since the host calls it.
 - Other `.das` files beside it are modules it requires; each starts with `module <name>`, without which its functions run interpreted, not as AOT C++.
 - `require wgf_runtime` provides what the host adds: `is_reload()`, and `runtime_store_int/float/string(key, value)` and `runtime_load_int/float/string(key, default)`, values retained across a reload. libwgf retains its own state (the actors, the resources), so a reload stores only the script's: its handles and its game state.
-- Events are polled, not called back: `wgf_world_pop_events(unsafe(addr(events[0])), count)` fills an `int` array, four ints an event (what happened, the actor, two more), and returns how many it filled. A behavior's name on an actor (`wgf_behavior_get_name`) is how a script finds its own code for it.
+- Events are polled, not called back: `wgf_world_pop_events(unsafe(addr(events[0])), count)` fills an `int` array, four ints an event (what happened, the actor, two more), and returns how many it filled. A behavior's name on an actor (`wgf_actor_get_behavior_name`) is how a script finds its own code for it.
 - Publish what a check reads with `wgf_probe_set_value` and `wgf_probe_set_text`; an autopilot file flies the game headless and expects on them (`LIBWGF_AUTOPILOT=<file> build/<app>`).
 - `python3 <libwgf-daslang>/tools/new.py <dir>` creates an application; `cmake -B build -DDASLANG_DIR=<daslang>` with `WGF_HOME` set builds `<app>` (hot reload: edit a script while it runs) and `<app>_release` (a standalone context, without a compiler).
 
@@ -23,6 +23,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - A handle of any kind (`wgf_actor_t`, `wgf_texture_t`, ...) and a color (`wgf_color_t`) are `uint`; 0 is none. `wgf_handle_is_alive` is what code that expects a handle may be dead queries first.
 - An enum is `int`: pass its constant (`WGF_KEY_SPACE`). Flags are `uint` constants, combined with `|` (`WGF_WINDOW_FLAG_MSAA | WGF_WINDOW_FLAG_VSYNC_OFF`), as the calls that accept them are; the index marks each set.
+- A constant is a daslang constant (`WGF_COLOR_RED`), except the global generator: `WGF_RNG_GLOBAL` is `wgf_rng_get_global()`, which returns 0 before the library starts.
 - A vector or a quaternion accepted or returned by value is `float2`, `float3`, or `float4` (x, y, z, w).
 - Text is `string`. A string a call returns is libwgf's until the next call changes it: `clone_string` it to retain it.
 - An array a call reads or fills, and an out-parameter, is a pointer (`float?`, `int?`, `uint?`, `uint8?`): pass `unsafe(addr(a[0]))` and the count, as the header states it (floats, ints, or bytes).
@@ -33,8 +34,8 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A health bar or a name tag over a character**: the UI placed each frame where the actor shows: `wgf_layer2d_world_to_screen` in 2D or `wgf_camera3d_world_to_screen` in 3D, then `wgf_ui_set_position` and `wgf_ui_progress`, the bar's size the style's (`wgf_ui_set_style_value`). Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
 - **Buttons, panels, and bars drawn from the game's own art (nine-slice)**: a skin a widget: `wgf_ui_set_skin`, `wgf_ui_set_skin_borders`, `wgf_ui_set_skin_patch`. Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
 - **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`). Example: [gfx-model](examples/gfx-model/scripts/main.das).
-- **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find` and `wgf_layer3d_find` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
-- **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_instantiate` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
+- **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
+- **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
 - **A title screen, game over, the next level**: scenes on the stage: `wgf_stage_push_scene`, `wgf_stage_pop_scene`, `wgf_stage_replace_scene`, with a transition (`wgf_stage_set_transition`) and a loading scene (`wgf_stage_set_loading_scene`). Example: [ecs-scenes](examples/ecs-scenes/scripts/main.das).
 - **One layout for a phone and a desktop**: `wgf_presentation_set`: a design size fitted to any window, and the safe area for a HUD (`wgf_presentation_get_safe_visible`). Example: [asteroids](examples/asteroids/scripts/main.das).
@@ -75,7 +76,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_sprite_batch.h`: A sprite batch: one actor that draws many quads of one texture on a 2D layer, in one draw.
 - `wgf_text.h`: A text actor: a string drawn in a font. Constants: `WGF_TEXT_HALIGN_*`, `WGF_TEXT_VALIGN_*`.
 - `wgf_tilemap.h`: A Tiled map (mapeditor.org), loaded as a resource (wgf_resource.h). Constants: `WGF_TILEMAP_LAYER_KIND_*`, `WGF_TILEMAP_ORIENTATION_*`, `WGF_TILEMAP_TERRAIN_KIND_*`, `WGF_TILEMAP_SHAPE_*`, `WGF_TILEMAP_FLIP_*`, `WGF_TILEMAP_PROPERTY_TYPE_*`.
-- `wgf_tilemap_layer.h`: A placed map's layer (WGF_ACTOR_KIND_TILEMAP_LAYER), created by wgf_tilemap_instantiate.
+- `wgf_tilemap_layer.h`: A placed map's layer (WGF_ACTOR_KIND_TILEMAP_LAYER), created by wgf_tilemap_spawn.
 
 ## Draw in 3D: models, materials, lights, shadows
 
@@ -84,7 +85,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_emitter3d.h`: A 3D particle emitter: an actor that owns many particles, on a 3D layer.
 - `wgf_environment.h`: An environment: the light all around a 3D layer, from a panorama image.
 - `wgf_light.h`: A light: an actor that lights the layer it is on (wgf_layer3d.h). Constants: `WGF_LIGHT_TYPE_*`, `WGF_LIGHT_SHADOW_FILTER_*`.
-- `wgf_material.h`: A material: how a surface is shaded. Constants: `WGF_MATERIAL_SHADING_*`, `WGF_ALPHA_MODE_*`.
+- `wgf_material.h`: A material: how a surface is shaded, its base color, metallic, roughness, and textures read and set by name. Constants: `WGF_MATERIAL_SHADING_*`, `WGF_ALPHA_MODE_*`.
 - `wgf_mesh.h`: A mesh: a shape's triangles on the GPU, drawn by the models created from it (wgf_model.h).
 - `wgf_model.h`: A model: an actor that shows a mesh on a layer (wgf_layer3d.h), lit by the layer's lights. Constants: `WGF_SHADOW_SHAPE_*`, `WGF_MODEL_LAYERS`.
 - `wgf_shader.h`: A custom shader: a shader of your own that draws a material.
@@ -92,11 +93,11 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 ## Move things over time: cameras that follow, tweens, curves
 
-- `wgf_ease.h`: An easing: how a tween (wgf_tween.h) runs from its start to its end. Constants: `WGF_EASING_*`.
+- `wgf_easing.h`: An easing: how a tween (wgf_tween.h) runs from its start to its end. Constants: `WGF_EASING_*`.
 - `wgf_fly.h`: Cameras flown by input: free-fly and first-person. Constants: `WGF_FLY_MODE_*`.
 - `wgf_follow.h`: Cameras that follow a target actor: 2D follow, 3D follow, and 3D orbit. Constants: `WGF_FOLLOW_MODE_*`.
 - `wgf_spline.h`: A spline: a path through or near a list of points. Constants: `WGF_SPLINE_KIND_*`.
-- `wgf_tween.h`: Tweens: move a number, or an actor's position, turn, or scale, to a value over seconds on an ease (wgf_ease.h).
+- `wgf_tween.h`: Tweens: move a number, or an actor's position, turn, or scale, to a value over seconds on an ease (wgf_easing.h).
 
 ## Input: keys, mouse, touch, gamepads, actions
 
@@ -167,7 +168,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - `wgf_mat4.h`: A 4 by 4 matrix: 16 floats, column by column (m[column * 4 + row]), without padding.
 - `wgf_quat.h`: A rotation, as a unit quaternion: 4 floats, x y z w, without padding.
-- `wgf_random.h`: Random numbers from one seeded generator for the whole application, so a run can be repeated.
+- `wgf_rng.h`: Random numbers from seeded generators, so a run can be repeated.
 - `wgf_scalar.h`: Math on single numbers that a game would otherwise write for itself.
 - `wgf_trig.h`: Trigonometry with the same bits on every target, so a simulation started from the same numbers runs the same natively and in a browser.
 - `wgf_vec2.h`: A vector of 2 floats, in order, without padding.
@@ -184,4 +185,4 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - [ecs-scenes](examples/ecs-scenes/scripts/main.das): scenes built in code: a title, play, a pause menu over it, and game over, changed through each transition.
 - [template](template/scripts/main.das): what `tools/new.py` copies.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 1164e398574fd09d): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API cf2f1bfd6b3f08fb): edit the generator, not this. -->

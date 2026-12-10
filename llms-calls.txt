@@ -34,7 +34,7 @@
 
 ### wgf_window.h
 
-`wgf_window_`: set_title, get_title, set_size, get_width, get_height, request_fullscreen, is_fullscreen, can_fullscreen, set_position, get_x, get_y, get_monitor_count, set_monitor, get_monitor, get_monitor_width, get_monitor_height, get_monitor_x, get_monitor_y, get_monitor_name, set_visible, is_visible, set_resizable, is_resizable, set_decorated, is_decorated, is_focused, is_resized, set_icon, set_flags, get_flags, is_transparent, is_high_dpi, is_vsync, is_msaa, get_msaa_samples, open_url, get_safe_inset_top, get_safe_inset_right, get_safe_inset_bottom, get_safe_inset_left, request_orientation, get_orientation_lock, can_lock_orientation, get_orientation, is_orientation_changed, has_touch, has_fine_pointer, get_os, is_web
+`wgf_window_`: set_title, get_title, set_size, get_size, request_fullscreen, is_fullscreen, can_fullscreen, set_position, get_position, get_monitor_count, set_monitor, get_monitor, get_monitor_width, get_monitor_height, get_monitor_x, get_monitor_y, get_monitor_name, set_visible, is_visible, set_resizable, is_resizable, set_decorated, is_decorated, is_focused, is_resized, set_icon, set_flags, get_flags, is_transparent, is_high_dpi, is_vsync, is_msaa, get_msaa_samples, open_url, get_safe_inset_top, get_safe_inset_right, get_safe_inset_bottom, get_safe_inset_left, request_orientation, get_orientation_lock, can_lock_orientation, get_orientation, is_orientation_changed, has_touch, has_fine_pointer, get_os, is_web
 
 ## Actors: the tree everything a game shows is in
 
@@ -52,11 +52,11 @@
 
 ### wgf_layer2d.h
 
-`wgf_layer2d_`: create, draw, set_camera, get_camera, world_to_screen, screen_to_world, pick, find
+`wgf_layer2d_`: create, draw, set_camera, get_camera, world_to_screen, screen_to_world, pick, find_actor
 
 ### wgf_layer3d.h
 
-`wgf_layer3d_`: create, draw, draw_with, set_camera, get_camera, find, pick, pick_ray, set_ambient, get_ambient_color, get_ambient_intensity, set_tonemap, get_tonemap, get_exposure, set_environment, get_environment, get_environment_intensity, get_environment_rotation, set_background, get_background, get_background_blur, set_culling, is_culling
+`wgf_layer3d_`: create, draw, draw_with, set_camera, get_camera, find_actor, pick, pick_ray, set_ambient, get_ambient_color, get_ambient_intensity, set_tonemap, get_tonemap, get_exposure, set_environment, get_environment, get_environment_intensity, get_environment_rotation, set_background, get_background, get_background_blur, set_culling, is_culling
 
 ### wgf_world.h
 
@@ -78,7 +78,7 @@
 
 ### wgf_emitter2d.h
 
-`wgf_emitter2d_`: create, set_texture, get_texture, set_source, get_source, set_frames, get_frame_columns, get_frame_rows, get_frame_count, get_frame_rate, skip_trail, set_rate, get_rate, burst, burst_at, set_emitting, is_emitting, set_max, get_max, set_life, get_life_min, get_life_max, prewarm, set_spawn_box, get_spawn_box, set_spawn_circle, get_spawn_circle, set_velocity, get_velocity, get_spread, get_speed_variance, set_gravity, get_gravity, set_spawn_shell, is_spawn_shell, set_drag, get_drag, set_inherit_velocity, get_inherit_velocity, set_stretch, get_stretch, set_aligned_to_motion, is_aligned_to_motion, set_wander, get_wander_distance, get_wander_rate, set_orbit, get_orbit_min, get_orbit_max, set_pulse, get_pulse_rate, get_pulse_depth, set_local_space, is_local_space, set_size, get_size_variance, add_size_key, clear_size_keys, get_size_key_count, get_size_key_time, get_size_key_value, set_color, add_color_key, clear_color_keys, get_color_key_count, get_color_key_time, get_color_key_value, add_palette_color, clear_palette, get_palette_count, get_palette_color, set_palette_blend, is_palette_blend, set_birth_color, get_birth_color, set_spin, get_spin_min, get_spin_max, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_seed, get_seed, set_ending, is_ending, set_lingering, is_lingering, get_count, clear
+`wgf_emitter2d_`: create, set_texture, get_texture, set_source_rect, get_source_rect, set_frames, get_frame_columns, get_frame_rows, get_frame_count, get_frame_rate, skip_trail, set_rate, get_rate, burst, burst_at, set_emitting, is_emitting, set_max, get_max, set_life, get_life, prewarm, set_spawn_box, get_spawn_box, set_spawn_circle, get_spawn_circle, set_velocity, get_velocity, get_spread, get_speed_variance, set_gravity, get_gravity, set_spawn_shell, is_spawn_shell, set_drag, get_drag, set_inherit_velocity, get_inherit_velocity, set_stretch, get_stretch, set_aligned_to_motion, is_aligned_to_motion, set_wander, get_wander, set_orbit, get_orbit, set_pulse, get_pulse, set_local_space, is_local_space, set_size, get_size_variance, add_size_key, clear_size_keys, get_size_key_count, get_size_key_time, get_size_key_value, set_color, add_color_key, clear_color_keys, get_color_key_count, get_color_key_time, get_color_key_value, add_palette_color, clear_palette, get_palette_count, get_palette_color, set_palette_blend, is_palette_blend, set_birth_color, get_birth_color, set_spin, get_spin, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_seed, get_seed, set_ending, is_ending, set_lingering, is_lingering, get_count, clear
 
 ### wgf_font.h
 
@@ -86,19 +86,19 @@
 
 ### wgf_image.h
 
-`wgf_image_`: create, create_color, create_gradient_linear, create_gradient_radial, create_gradient_square, create_checked, create_white_noise, create_perlin_noise, create_cellular, create_from_read, get_width, get_height, get_pixel, set_pixel, get_data, get_size, save; also `wgf_texture_create_from_image`, `wgf_texture_write_image`
+`wgf_image_`: create, create_color, create_gradient_linear, create_gradient_radial, create_gradient_square, create_checked, create_white_noise, create_perlin_noise, create_cellular, create_from_read, get_width, get_height, get_pixel, set_pixel, get_data, get_data_size, save; also `wgf_texture_create_from_image`, `wgf_texture_write_image`
 
 ### wgf_shape2d.h
 
-`wgf_shape2d_`: create, get_kind, set_rectangle, set_circle, set_line, set_polygon, get_size, get_radius, get_line_start, get_line_end, get_point_count, get_points, set_pivot, get_pivot, set_outline, get_outline, set_corner_radius, get_corner_radius, set_color, get_color
+`wgf_shape2d_`: create, get_shape, set_rectangle, set_circle, set_line, set_polygon, get_size, get_radius, get_line_start, get_line_end, get_point_count, get_points, set_pivot, get_pivot, set_outline, get_outline, set_corner_radius, get_corner_radius, set_color, get_color
 
 ### wgf_sheet.h
 
-`wgf_sheet_`: create_grid, create, destroy, get_texture, get_frame_count, get_frame, get_frame_name, find_frame, add_clip, get_clip_count, get_clip_name, find_clip, set_clip_event, get_clip_event
+`wgf_sheet_`: create_grid, create, get_texture, get_frame_count, get_frame, get_frame_name, find_frame, add_clip, get_clip_count, get_clip_name, find_clip, set_clip_event, get_clip_event
 
 ### wgf_sprite.h
 
-`wgf_sprite_`: create, set_texture, get_texture, set_source, get_source, set_size, get_size, set_pivot, get_pivot, set_nine_slice, get_nine_slice, set_tint, get_tint, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_material, get_material, set_pick_alpha, get_pick_alpha, set_facing, get_facing, set_depth_offset, get_depth_offset, set_sheet, get_sheet, play_clip, pause_clip, resume_clip, stop_clip, get_clip_state, get_clip, get_clip_frame, set_clip_speed, get_clip_speed, pop_clip_events, set_clip_facing, get_clip_facing
+`wgf_sprite_`: create, set_texture, get_texture, set_source_rect, get_source_rect, set_size, get_size, set_pivot, get_pivot, set_nine_slice, get_nine_slice, set_tint, get_tint, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_material, get_material, set_pick_alpha, get_pick_alpha, set_facing, get_facing, set_depth_offset, get_depth_offset, set_sheet, get_sheet, play_clip, pause_clip, resume_clip, stop_clip, get_clip_state, get_clip, get_clip_frame, set_clip_speed, get_clip_speed, pop_clip_events, set_clip_facing, get_clip_facing
 
 ### wgf_sprite_batch.h
 
@@ -106,21 +106,21 @@
 
 ### wgf_text.h
 
-`wgf_text_`: create, set_font, get_font, set_string, get_string, set_font_size, get_font_size, set_color, get_color, set_wrap_width, get_wrap_width, set_align, get_halign, get_valign, set_spacing, get_letter_spacing, get_line_spacing, set_facing, get_facing, set_depth_offset, get_depth_offset
+`wgf_text_`: create, set_font, get_font, set_string, get_string, set_font_size, get_font_size, set_color, get_color, set_wrap_width, get_wrap_width, set_align, get_halign, get_valign, set_spacing, get_spacing, set_facing, get_facing, set_depth_offset, get_depth_offset
 
 ### wgf_tilemap.h
 
-`wgf_tilemap_`: create, get_columns, get_rows, get_tile_width, get_tile_height, get_background_color, get_orientation, is_infinite, get_origin_column, get_origin_row, get_pixel_width, get_pixel_height, get_cell_middle, get_column_at, get_row_at, get_layer_count, get_layer_name, get_layer_kind, find_layer, get_layer_texture, get_tileset_count, get_tileset_name, get_tileset_first_gid, get_tileset_tile_count, get_tileset_texture, get_object_count, get_object_id, get_object_name, get_object_class, get_object_shape, get_object_position, get_object_size, get_object_rotation, is_object_visible, get_object_tile, get_object_tile_flips, get_object_middle, get_object_points, get_object_point_count, get_property_count, get_property_name, get_property_type, get_property, get_property_number, get_tile_class, get_tile_property_count, get_tile_property_name, get_tile_property_type, get_tile_property, get_tile_property_number, get_terrainset_count, get_terrainset_name, get_terrainset_kind, get_terrainset_tileset, find_terrainset, get_terrain_count, get_terrain_name, find_terrain, get_tile_terrain, instantiate
+`wgf_tilemap_`: create, get_columns, get_rows, get_tile_width, get_tile_height, get_background_color, get_orientation, is_infinite, get_origin_column, get_origin_row, get_pixel_width, get_pixel_height, get_cell_middle, get_column_at, get_row_at, get_layer_count, get_layer_name, get_layer_kind, find_layer, get_layer_texture, get_tileset_count, get_tileset_name, get_tileset_first_gid, get_tileset_tile_count, get_tileset_texture, get_object_count, get_object_id, get_object_name, get_object_class, get_object_shape, get_object_position, get_object_size, get_object_rotation, is_object_visible, get_object_tile, get_object_tile_flips, get_object_middle, get_object_points, get_object_point_count, get_property_count, get_property_name, get_property_type, get_property, get_property_number, get_tile_class, get_tile_property_count, get_tile_property_name, get_tile_property_type, get_tile_property, get_tile_property_number, get_terrainset_count, get_terrainset_name, get_terrainset_kind, get_terrainset_tileset, find_terrainset, get_terrain_count, get_terrain_name, find_terrain, get_tile_terrain, spawn
 
 ### wgf_tilemap_layer.h
 
-`wgf_tilemap_layer_`: get_map, get_index, get_cell, get_cell_flips, set_cell, get_cells, set_cells, get_column_at, get_row_at, get_cell_middle, paint_terrain, get_object_actor
+`wgf_tilemap_layer_`: get_map, get_layer_index, get_cell, get_cell_flips, set_cell, get_cells, set_cells, get_column_at, get_row_at, get_cell_middle, paint_terrain, get_object_actor
 
 ## Draw in 3D: models, materials, lights, shadows
 
 ### wgf_camera3d.h
 
-`wgf_camera3d_`: create, set_fov, get_fov, set_clip, get_near, get_far, set_orthographic, is_orthographic, set_ortho_height, get_ortho_height, world_to_screen, screen_to_origin, screen_to_direction
+`wgf_camera3d_`: create, set_fov, get_fov, set_clip, get_clip, set_orthographic, is_orthographic, set_ortho_height, get_ortho_height, world_to_screen, screen_to_origin, screen_to_direction
 
 ### wgf_cubemap.h
 
@@ -128,7 +128,7 @@
 
 ### wgf_emitter3d.h
 
-`wgf_emitter3d_`: create, set_texture, get_texture, set_source, get_source, set_frames, get_frame_columns, get_frame_rows, get_frame_count, get_frame_rate, skip_trail, set_rate, get_rate, burst, burst_at, set_emitting, is_emitting, set_max, get_max, set_life, get_life_min, get_life_max, prewarm, set_spawn_box, get_spawn_box, set_spawn_sphere, get_spawn_sphere, set_velocity, get_velocity, get_spread, get_speed_variance, set_gravity, get_gravity, set_spawn_shell, is_spawn_shell, set_drag, get_drag, set_inherit_velocity, get_inherit_velocity, set_stretch, get_stretch, set_aligned_to_motion, is_aligned_to_motion, set_wander, get_wander_distance, get_wander_rate, set_orbit, get_orbit_min, get_orbit_max, set_pulse, get_pulse_rate, get_pulse_depth, set_local_space, is_local_space, set_size, get_size_variance, add_size_key, clear_size_keys, get_size_key_count, get_size_key_time, get_size_key_value, set_color, add_color_key, clear_color_keys, get_color_key_count, get_color_key_time, get_color_key_value, add_palette_color, clear_palette, get_palette_count, get_palette_color, set_palette_blend, is_palette_blend, set_birth_color, get_birth_color, set_spin, get_spin_min, get_spin_max, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_seed, get_seed, set_ending, is_ending, set_lingering, is_lingering, get_count, clear
+`wgf_emitter3d_`: create, set_texture, get_texture, set_source_rect, get_source_rect, set_frames, get_frame_columns, get_frame_rows, get_frame_count, get_frame_rate, skip_trail, set_rate, get_rate, burst, burst_at, set_emitting, is_emitting, set_max, get_max, set_life, get_life, prewarm, set_spawn_box, get_spawn_box, set_spawn_sphere, get_spawn_sphere, set_velocity, get_velocity, get_spread, get_speed_variance, set_gravity, get_gravity, set_spawn_shell, is_spawn_shell, set_drag, get_drag, set_inherit_velocity, get_inherit_velocity, set_stretch, get_stretch, set_aligned_to_motion, is_aligned_to_motion, set_wander, get_wander, set_orbit, get_orbit, set_pulse, get_pulse, set_local_space, is_local_space, set_size, get_size_variance, add_size_key, clear_size_keys, get_size_key_count, get_size_key_time, get_size_key_value, set_color, add_color_key, clear_color_keys, get_color_key_count, get_color_key_time, get_color_key_value, add_palette_color, clear_palette, get_palette_count, get_palette_color, set_palette_blend, is_palette_blend, set_birth_color, get_birth_color, set_spin, get_spin, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_seed, get_seed, set_ending, is_ending, set_lingering, is_lingering, get_count, clear
 
 ### wgf_environment.h
 
@@ -136,11 +136,11 @@
 
 ### wgf_light.h
 
-`wgf_light_`: create, get_type, set_color, get_color, set_intensity, get_intensity, set_range, get_range, set_spot_cone, get_spot_inner_angle, get_spot_outer_angle, set_shadow_casting, is_shadow_casting, set_shadow_distance, get_shadow_distance, set_shadow_map_size, get_shadow_map_size, set_shadow_strength, get_shadow_strength, set_shadow_filter, get_shadow_filter, set_shadow_color, get_shadow_color, set_shadow_bias, get_shadow_bias_constant, get_shadow_bias_slope
+`wgf_light_`: create, get_type, set_color, get_color, set_intensity, get_intensity, set_range, get_range, set_spot_cone, get_spot_cone, set_shadow_casting, is_shadow_casting, set_shadow_distance, get_shadow_distance, set_shadow_map_size, get_shadow_map_size, set_shadow_strength, get_shadow_strength, set_shadow_filter, get_shadow_filter, set_shadow_color, get_shadow_color, set_shadow_bias, get_shadow_bias
 
 ### wgf_material.h
 
-`wgf_material_`: create, create_custom, get_shader, set_shading, get_shading, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_double_sided, is_double_sided, set_int, get_int, set_float, get_float, set_vec2, get_vec2, set_vec3, get_vec3, set_vec4, get_vec4, set_color, set_texture, get_texture, set_cubemap, get_cubemap, set_texture_sampling, get_texture_wrap_u, get_texture_wrap_v, get_texture_filter
+`wgf_material_`: create, create_custom, get_shader, set_shading, get_shading, set_alpha_mode, get_alpha_mode, get_alpha_cutoff, set_double_sided, is_double_sided, set_int, get_int, set_float, get_float, set_vec2, get_vec2, set_vec3, get_vec3, set_vec4, get_vec4, set_color, get_color, set_texture, get_texture, set_cubemap, get_cubemap, set_texture_sampling, get_texture_wrap_u, get_texture_wrap_v, get_texture_filter
 
 ### wgf_mesh.h
 
@@ -156,21 +156,21 @@
 
 ### wgf_shape3d.h
 
-`wgf_shape3d_`: create, get_kind, set_cube, set_sphere, set_rectangle, set_circle, set_line, set_line_strip, get_point_count, get_points, get_size, get_radius, get_line_start, get_line_end, set_color, get_color
+`wgf_shape3d_`: create, get_shape, set_cube, set_sphere, set_rectangle, set_circle, set_line, set_line_strip, get_point_count, get_points, get_size, get_radius, get_line_start, get_line_end, set_color, get_color
 
 ## Move things over time: cameras that follow, tweens, curves
 
-### wgf_ease.h
+### wgf_easing.h
 
-`wgf_ease_`: value
+`wgf_easing_`: apply
 
 ### wgf_fly.h
 
-`wgf_fly_`: set_mode, get_mode, set_speed, get_speed, set_sensitivity, get_sensitivity, set_turn_speed, get_turn_speed, set_look, get_look, set_look_held, is_look_held
+`wgf_fly_`: set_mode, get_mode, set_speed, get_speed, set_sensitivity, get_sensitivity, set_rotation_speed, get_rotation_speed, set_look, get_look, set_look_held, is_look_held
 
 ### wgf_follow.h
 
-`wgf_follow_`: set_target, get_target, set_smoothing, get_smoothing, set_dead_zone, get_dead_zone, set_bounds, get_bounds, set_offset, get_offset, set_mode, get_mode, set_orbit, get_orbit, shake, get_trauma, snap
+`wgf_follow_`: set_target, get_target, set_smoothing, get_smoothing, set_dead_zone, get_dead_zone, set_bounds, get_bounds, set_offset, get_offset, set_mode, get_mode, set_orbit, get_orbit, shake, get_trauma
 
 ### wgf_spline.h
 
@@ -178,7 +178,7 @@
 
 ### wgf_tween.h
 
-`wgf_tween_`: create, move, turn, scale, destroy, get_value, set_delay, get_delay, set_repeat, get_repeat, set_yoyo, is_yoyo, set_paused, is_paused, set_suspendable, is_suspendable
+`wgf_tween_`: create, move, rotate, scale, destroy, get_value, set_delay, get_delay, set_repeat, get_repeat, set_yoyo, is_yoyo, set_paused, is_paused, set_suspendable, is_suspendable
 
 ## Input: keys, mouse, touch, gamepads, actions
 
@@ -200,7 +200,7 @@
 
 ### wgf_mouse.h
 
-`wgf_mouse_`: get_position, is_over_window, get_delta, get_wheel, get_button_state, is_down, is_pressed, is_released, set_locked, is_locked, set_cursor_visible, is_cursor_visible, set_cursor, get_cursor
+`wgf_mouse_`: get_position, is_over_window, get_delta, get_wheel, get_button_state, is_down, is_pressed, is_released, request_lock, is_locked, set_cursor_visible, is_cursor_visible, set_cursor, get_cursor
 
 ### wgf_pointer.h
 
@@ -208,7 +208,7 @@
 
 ### wgf_tilt.h
 
-`wgf_tilt_`: request, release, get_status, is_calibrating, is_ready, calibrate, get_x, get_y, set_range, get_range
+`wgf_tilt_`: request, get_status, is_calibrating, is_ready, calibrate, get_x, get_y, set_range, get_range
 
 ### wgf_touch.h
 
@@ -230,17 +230,17 @@
 
 ### wgf_voice.h
 
-`wgf_voice_`: create, destroy, set_sound, get_sound, play, pause, resume, stop, get_state, set_loop, is_loop, set_volume, get_volume, set_pitch, get_pitch, set_pan, get_pan, set_suspendable, is_suspendable, set_bus, get_bus, set_spatial, is_spatial, set_place, get_place, set_range, get_range, set_position, get_position, set_segment, get_segment, create_pushed, push, push_int16, get_room, get_queued, get_underruns
+`wgf_voice_`: create, destroy, set_sound, get_sound, play, pause, resume, stop, get_state, set_loop, is_loop, set_volume, get_volume, set_pitch, get_pitch, set_pan, get_pan, set_suspendable, is_suspendable, set_bus, get_bus, set_spatial, is_spatial, set_place, get_place, set_range, get_range, set_playback_position, get_playback_position, set_segment, get_segment, create_pushed, push, push_int16, get_room, get_queued, get_underruns
 
 ## Game logic on actors: behaviors and components
 
 ### wgf_behavior.h
 
-`wgf_behavior_`: get_name, set_param, get_param, get_param_number, get_param_actor, has_param, get_param_count, get_param_key; also `wgf_actor_add_behavior`, `wgf_actor_remove_behavior`, `wgf_actor_get_behavior_count`, `wgf_actor_get_behavior`, `wgf_actor_find_behavior`, `wgf_actor_find_with_behavior`, `wgf_actor_count_with_behavior`
+`wgf_behavior_`: set_param, get_param, get_param_number, get_param_actor, has_param, get_param_count, get_param_key; also `wgf_actor_add_behavior`, `wgf_actor_remove_behavior`, `wgf_actor_get_behavior_count`, `wgf_actor_get_behavior`, `wgf_actor_find_behavior`, `wgf_actor_get_behavior_name`, `wgf_actor_find_with_behavior`, `wgf_actor_count_with_behavior`
 
 ### wgf_bounds.h
 
-`wgf_bounds_`: set_rect, get_rect, set_mode, get_mode, set_visible, is_visible, set_margin, get_margin
+`wgf_bounds_`: set_rect, get_rect, set_mode, get_mode, set_visible_area, is_visible_area, set_margin, get_margin
 
 ### wgf_component.h
 
@@ -266,11 +266,11 @@
 
 ### wgf_body2d.h
 
-`wgf_body2d_`: set_type, get_type, set_shape, get_shape, get_size, set_points, get_points, set_offset, get_offset, set_mass, get_mass, set_friction, get_friction, set_bounce, get_bounce, set_rolling_resistance, get_rolling_resistance, set_damping, get_damping, set_gravity_scale, get_gravity_scale, set_fixed_rotation, is_fixed_rotation, set_bullet, is_bullet, set_layer, get_layer, set_mask, get_mask, set_velocity, get_velocity, set_spin, get_spin, add_impulse, is_sleeping, is_grounded, get_ground_normal, set_step_height, get_step_height, set_max_slope, get_max_slope
+`wgf_body2d_`: set_type, get_type, set_shape, get_shape, get_size, set_points, get_points, set_offset, get_offset, set_mass, get_mass, set_friction, get_friction, set_bounce, get_bounce, set_rolling_resistance, get_rolling_resistance, set_damping, get_damping, set_gravity_scale, get_gravity_scale, set_fixed_rotation, is_fixed_rotation, set_bullet, is_bullet, set_collision_layer, get_collision_layer, set_collision_mask, get_collision_mask, set_velocity, get_velocity, set_spin, get_spin, add_impulse, is_sleeping, is_grounded, get_ground_normal, set_step_height, get_step_height, set_max_slope, get_max_slope
 
 ### wgf_body3d.h
 
-`wgf_body3d_`: set_type, get_type, set_shape, get_shape, get_size, set_offset, get_offset, set_mass_offset, get_mass_offset, set_mass, get_mass, set_friction, get_friction, set_bounce, get_bounce, set_damping, get_damping, set_layer, get_layer, set_mask, get_mask, set_velocity, get_velocity, set_spin, get_spin, add_impulse, is_sleeping, is_grounded, get_ground_normal, set_step_height, get_step_height, set_max_slope, get_max_slope
+`wgf_body3d_`: set_type, get_type, set_shape, get_shape, get_size, set_offset, get_offset, set_mass_offset, get_mass_offset, set_mass, get_mass, set_friction, get_friction, set_bounce, get_bounce, set_damping, get_damping, set_collision_layer, get_collision_layer, set_collision_mask, get_collision_mask, set_velocity, get_velocity, set_spin, get_spin, add_impulse, is_sleeping, is_grounded, get_ground_normal, set_step_height, get_step_height, set_max_slope, get_max_slope
 
 ### wgf_collide2d.h
 
@@ -282,7 +282,7 @@
 
 ### wgf_collider.h
 
-`wgf_collider_`: set_radius, get_radius, set_rectangle, get_size, set_box, get_box, set_polygon, set_segment, get_shape, get_points, set_offset, get_offset, set_layer, get_layer, set_mask, get_mask, set_enabled, is_enabled, get_overlaps, get_push, get_push_3d, overlap_sphere, cast_ray
+`wgf_collider_`: set_radius, get_radius, set_rectangle, get_size, set_box, get_box, set_polygon, set_segment, get_shape, get_points, set_offset, get_offset, set_collision_layer, get_collision_layer, set_collision_mask, get_collision_mask, get_overlaps, get_push, get_push_3d, overlap_sphere, cast_ray; also `wgf_actor_set_collidable`, `wgf_actor_is_collidable`
 
 ### wgf_joint2d.h
 
@@ -304,11 +304,11 @@
 
 ### wgf_document.h
 
-`wgf_document_`: create, set_visible, is_visible, find, set_focus, get_focus, get_event_count, pop_events; also `wgf_element_get_document`, `wgf_element_get_id`, `wgf_element_set_text`, `wgf_element_get_text`, `wgf_element_set_rml`, `wgf_element_get_rml`, `wgf_element_set_attribute`, `wgf_element_get_attribute`, `wgf_element_has_attribute`, `wgf_element_remove_attribute`, `wgf_element_set_class`, `wgf_element_has_class`, `wgf_element_set_property`, `wgf_element_get_property`, `wgf_element_set_value`, `wgf_element_get_value`, `wgf_element_set_number`, `wgf_element_get_number`, `wgf_element_set_checked`, `wgf_element_is_checked`, `wgf_element_set_disabled`, `wgf_element_is_disabled`
+`wgf_document_`: create, set_visible, is_visible, find, set_focus, get_focus, get_event_count, pop_events; also `wgf_element_get_document`, `wgf_element_get_id`, `wgf_element_set_text`, `wgf_element_get_text`, `wgf_element_set_rml`, `wgf_element_get_rml`, `wgf_element_set_attribute`, `wgf_element_get_attribute`, `wgf_element_has_attribute`, `wgf_element_remove_attribute`, `wgf_element_set_class`, `wgf_element_has_class`, `wgf_element_set_property`, `wgf_element_get_property`, `wgf_element_set_value`, `wgf_element_get_value`, `wgf_element_set_number`, `wgf_element_get_number`, `wgf_element_set_checked`, `wgf_element_is_checked`, `wgf_element_set_enabled`, `wgf_element_is_enabled`
 
 ### wgf_ui.h
 
-`wgf_ui_`: begin, end, begin_target, set_pointer, begin_grid, end_grid, begin_box, end_box, begin_panel, end_panel, begin_group, end_group, begin_scroll, end_scroll, set_scroll, get_scroll, text_view, set_width, set_height, set_padding, set_gap, set_align, set_stretch, set_position, set_color, label, spacer, separator, image, custom, get_bounds, button, icon_button, image_button, toggle, checkbox, slider, number, tabs, choice, combo, tile, set_disabled, is_disabled, is_activated, list, text_field, password_field, set_invalid, is_invalid, dropdown, begin_modal, end_modal, is_modal_cancelled, tooltip, set_alpha, get_alpha, progress, set_focus, get_focus, set_style_color, get_style_color, set_style_value, get_style_value, set_style_font, get_style_font, reset_style, set_skin, get_skin, get_skin_source, set_skin_borders, get_skin_borders, set_skin_tint, get_skin_tint, set_skin_patch, get_skin_patch, set_text_offset, get_text_offset, set_text_align, get_text_align_x, get_text_align_y, set_fill, get_fill, get_fill_from, set_style_texture, get_style_texture, set_document_font, get_document_font, set_document_font_face, get_document_font_face, draw_documents
+`wgf_ui_`: begin, end, begin_target, set_pointer, begin_grid, end_grid, begin_box, end_box, begin_panel, end_panel, begin_group, end_group, begin_scroll, end_scroll, set_scroll, get_scroll, text_view, set_width, set_height, set_padding, set_gap, set_align, set_stretch, set_position, set_color, label, spacer, separator, image, custom, get_bounds, button, icon_button, image_button, toggle, checkbox, slider, number, tabs, choice, combo, tile, set_enabled, is_enabled, is_activated, list, text_field, password_field, set_invalid, is_invalid, dropdown, begin_modal, end_modal, is_modal_cancelled, tooltip, set_alpha, get_alpha, progress, set_focus, get_focus, set_style_color, get_style_color, set_style_value, get_style_value, set_style_font, get_style_font, reset_style, set_skin, get_skin, get_skin_source_rect, set_skin_borders, get_skin_borders, set_skin_tint, get_skin_tint, set_skin_patch, get_skin_patch, set_text_offset, get_text_offset, set_text_align, get_text_align_x, get_text_align_y, set_fill, get_fill, get_fill_from, set_style_texture, get_style_texture, set_document_font, get_document_font, set_document_font_face, get_document_font_face, draw_documents
 
 ## Scenes, levels, and prefabs: a game's structure, in files
 
@@ -318,7 +318,7 @@
 
 ### wgf_scene_file.h
 
-`wgf_scene_file_`: enable_reload, is_reload_enabled, create, instantiate, find_prefab, get_actor_count, get_prefab_count, get_prefab_name, has_prefab, spawn_objects; also `wgf_prefab_spawn`, `wgf_prefab_spawn_at`
+`wgf_scene_file_`: enable_reload, is_reload_enabled, create, spawn, find_prefab, get_actor_count, get_prefab_count, get_prefab_name, has_prefab, spawn_objects; also `wgf_prefab_spawn`, `wgf_prefab_spawn_at`
 
 ### wgf_stage.h
 
@@ -328,11 +328,11 @@
 
 ### wgf_asset.h
 
-`wgf_asset_`: set_host, get_host, set_cache_dir, get_cache_dir, set_fetching, is_fetching, set_fetch_by_application, is_fetch_by_application, fetch_next, fetch_get_url, fetch_get_dest, fetch_is_ping, fetch_done, set_fetch_timeout, get_fetch_timeout, evict, enable_reload, is_reload_enabled, reload, can_reload, clear_cache, set_cache_mode, get_cache_mode, set_manifest, get_manifest, ensure, task_get_status, task_get_path, task_get_progress, task_destroy, group_create, group_add, add_redirect, clear_redirects, ping_host, ping_get_milliseconds
+`wgf_asset_`: set_host, get_host, set_cache_dir, get_cache_dir, set_fetching, is_fetching, set_fetch_by_application, is_fetch_by_application, fetch_next, task_get_url, task_get_dest, task_is_ping, fetch_done, set_fetch_timeout, get_fetch_timeout, evict, enable_reload, is_reload_enabled, reload, can_reload, clear_cache, set_cache_mode, get_cache_mode, set_manifest, get_manifest, ensure, task_get_status, task_get_path, task_get_progress, task_destroy, create_group, add_to_group, add_redirect, clear_redirects, ping, task_get_milliseconds
 
 ### wgf_fs.h
 
-`wgf_fs_`: set_root, get_root, read, write, exists, remove, mkdir, rmdir, list, task_get_status, task_get_path, task_get_data, task_get_size, task_get_text, task_destroy
+`wgf_fs_`: set_root, get_root, read, write, exists, remove, mkdir, rmdir, list, task_get_status, task_get_path, task_get_data, task_get_data_size, task_get_text, task_destroy
 
 ### wgf_resource.h
 
@@ -344,13 +344,13 @@
 
 ### wgf_texture.h
 
-`wgf_texture_`: create, create_target, create_blank, write, create_view, get_source, get_region, get_width, get_height, set_sampling, get_wrap_u, get_wrap_v, get_filter, read, read_get_status, read_get_width, read_get_height, read_get_data, read_get_size, read_save, read_destroy
+`wgf_texture_`: create, create_target, create_blank, write, create_view, get_source, get_region, get_width, get_height, set_sampling, get_wrap_u, get_wrap_v, get_filter, read, read_get_status, read_get_width, read_get_height, read_get_data, read_get_data_size, read_save, read_destroy
 
 ## Testing and debugging without watching
 
 ### wgf_debug.h
 
-`wgf_debug_`: show_fps, hide_fps, is_fps_shown, get_frame_stat, start_frame_recording, stop_frame_recording, is_frame_recording, get_recorded_frame_stat, get_recorded_frame_times
+`wgf_debug_`: set_fps_visible, is_fps_visible, set_fps_style, get_fps_font, get_fps_position, get_fps_size, get_fps_color, get_frame_stat, start_frame_recording, stop_frame_recording, is_frame_recording, get_recorded_frame_stat, get_recorded_frame_times
 
 ### wgf_probe.h
 
@@ -358,16 +358,16 @@
 
 ### wgf_replay.h
 
-`wgf_replay_`: start_recording, stop_recording, is_recording, get_recording, get_recording_frame_count, clear_recording, play, pause, resume, stop, get_state, get_frame, get_frame_count, has_real_press
+`wgf_replay_`: start_recording, stop_recording, is_recording, get_recording, get_recording_frame_count, clear_recording, play, pause, resume, stop, get_state, get_frames_played, get_frame_count, has_real_press
 
 ## Math and random numbers
 
-### wgf_random.h
+### wgf_rng.h
 
-`wgf_random_`: set_seed, get_seed, get_float, get_range, get_int, shuffle, create, destroy, set_generator_seed, get_generator_seed, next_float, next_range, next_int, next_shuffle
+`wgf_rng_`: create, destroy, get_global, set_seed, get_seed, next_float, next_range, next_int, shuffle
 
 ### wgf_trig.h
 
 `wgf_trig_`: sin, cos, tan, cos_sin, atan2, asin, acos
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 1164e398574fd09d): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API cf2f1bfd6b3f08fb): edit the generator, not this. -->

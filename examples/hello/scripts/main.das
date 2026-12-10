@@ -22,7 +22,8 @@ def configure() {
 [export]
 def init() {
     wgf_render_set_clear_color(WGF_COLOR_RAYWHITE)
-    wgf_debug_show_fps(0u, 40.0, 12.0, 16.0, wgf_color_make(0, 255, 0, 255))
+    wgf_debug_set_fps_style(0u, 40.0, 12.0, 16.0, wgf_color_make(0, 255, 0, 255))
+    wgf_debug_set_fps_visible(true)
     typed = is_reload() ? runtime_load_string("typed", "") : ""
 }
 

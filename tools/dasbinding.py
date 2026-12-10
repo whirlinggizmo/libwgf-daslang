@@ -21,7 +21,8 @@ module declares:
     libwgf-api.json marks "flags") as uint constants, which calls accept as unsigned int;
   - wgf_vec2_t, wgf_vec3_t, wgf_vec4_t and wgf_quat_t, which calls accept and return by value, as
     float2, float3, float4 and float4, through a wrapper;
-  - each #define of a number, and each stock color (WGF_COLOR_RED), as a constant.
+  - each of libwgf-api.json's constants that is a number, or a call over constants (the stock
+    colors: WGF_COLOR_RED), as a constant; one that is a call alone (WGF_RNG_GLOBAL) is its call.
 A call it can't express (a callback, an untyped pointer) is in SKIPPED, with why, and a call
 that accepts or returns a type in SKIPPED_TYPES is left out with the type's reason. A type it
 doesn't know stops it, named.
@@ -86,7 +87,7 @@ class DasError(Exception):
     pass
 
 
-FORMAT = 2  # the libwgf-api.json format this reads (libwgf bumps it when the shape changes)
+FORMAT = 3  # the libwgf-api.json format this reads (libwgf bumps it when the shape changes)
 
 
 class Record:
@@ -117,7 +118,8 @@ def load(path):
         enums={e['name']: Record(values=[v['name'] for v in e['values']], flags=e.get('flags', False))
                for e in data['enums']},
         typedefs={t['name']: (t['type'], t['header']) for t in data['typedefs']},
-        defines={d['name']: (d['value'], d['header']) for d in data['defines']})
+        constants=[Record(name=c['name'], type=c['type'], header=c['header'], value=c.get('value'),
+                          call=c.get('call'), args=c.get('args', [])) for c in data['constants']])
 
 
 class Types:
@@ -261,18 +263,24 @@ def side_effects(fn, types):
     return 'SideEffects::modifyExternal'
 
 
-def stock_colors(api):
-    """WGF_COLOR_RED and the like: the stock colors' #defines, as `wgf_color_get(...)`."""
-    for name, (value, header) in api.defines.items():
-        value = value.strip()
-        if value.startswith('wgf_color_get(') and value.endswith(')'):
-            yield name, value
+def constants(api, types):
+    """(name, C++ type, C++ expression) for each constant: a number as its value; a call over
+    constant arguments (WGF_COLOR_RED, wgf_color_get(WGF_COLOR_STOCK_RED)) as that call, made once
+    when the module is created. A call without arguments reads state the library has only once
+    it starts (WGF_RNG_GLOBAL, wgf_rng_get_global(): 0 before), so it isn't a constant: a script
+    makes the call, which is bound."""
+    for c in api.constants:
+        types.check(c.type, c.name)
+        kind = 'uint32_t' if types.base(c.type)[1] in types.uints else NUMBERS[c.type]
+        if c.call is None:
+            yield c.name, kind, str(c.value)
+        elif c.args:
+            yield c.name, kind, f'{c.call}({", ".join(c.args)})'
 
 
-def numbers(api):
-    for name, (value, header) in api.defines.items():
-        if value.strip().isdigit():
-            yield name, value.strip()
+def call_constants(api):
+    """The constants a script reaches by their call: {name: call}."""
+    return {c.name: c.call for c in api.constants if c.call is not None and not c.args}
 
 
 def write(api, mark):
@@ -350,7 +358,7 @@ def write(api, mark):
             parts.append(Path(header).stem)
             cpp.append(f'        bind_{Path(header).stem}(lib);\n')
     cpp.append('    }\n\nprivate:\n')
-    # constants: enum values, numeric #defines, stock colors
+    # constants: enum values, then libwgf-api.json's constants (numbers, calls over constants)
     cpp.append('    void constants() {\n')
     for name, enum in api.enums.items():
         # flags are uint, as the calls that accept or return them are (unsigned int), so they combine with |
@@ -358,10 +366,8 @@ def write(api, mark):
         cpp.append(f'        // {name}' + (': flags\n' if enum.flags else '\n'))
         for value in enum.values:
             cpp.append(f'        addConstant(*this, "{value}", {kind}({value}));\n')
-    for name, value in numbers(api):
-        cpp.append(f'        addConstant(*this, "{name}", int32_t({name}));\n')
-    for name, value in stock_colors(api):
-        cpp.append(f'        addConstant(*this, "{name}", uint32_t({name}));\n')
+    for name, kind, value in constants(api, types):
+        cpp.append(f'        addConstant(*this, "{name}", {kind}({value}));\n')
     cpp.append('    }\n')
     for header in api.headers:
         fns = by_header.get(header)
@@ -406,7 +412,9 @@ def write(api, mark):
               '- **Strings:** `string`. A string a call returns is libwgf\'s: copy it to keep it past the next call.\n',
               '- **Pointers** (arrays, out-parameters): `float?`, `int?`, `uint?`, `uint8?`; a script passes\n',
               '  `addr(...)`, which is unsafe.\n',
-              '- **Constants:** each enum value, numeric `#define`, and stock color (`WGF_COLOR_RED`).\n\n',
+              '- **Constants:** each enum value, each numeric constant, and each stock color (`WGF_COLOR_RED`).\n',
+              ''.join(f'  `{name}` is state the library has once it starts: a script calls `{call}()`.\n'
+                      for name, call in call_constants(api).items()) + '\n',
               '## AOT and standalone contexts\n\n',
               '`wgf_aot.h` is what daslang\'s generated C++ includes to call the module (its `aotRequire`),\n',
               'with the wrappers inline. `module_wgf.cpp` names every call, so an executable that links it\n',

@@ -35,11 +35,10 @@ def main() : bool {
     check(wgf_collide2d_rect_rect(0.0, 0.0, 2.0, 2.0, 1.0, 0.0, 2.0, 2.0, unsafe(addr(hit[0])), 4),
           "two overlapping rectangles")
 
-    // a handle: uint, 0 for none
-    let random = wgf_random_create(42)
-    check(random != 0u, "a generator is made")
-    check(wgf_random_get_generator_seed(random) == 42, "its seed is the one it was made with")
-    wgf_random_destroy(random)
+    // a handle: uint, 0 for none (generators exist once the library starts, which this test doesn't)
+    check(wgf_rng_get_global() == 0u, "the global generator is 0 before the library starts")
+    check(wgf_rng_create(42) == 0u, "a generator isn't made before the library starts")
+    check(!wgf_rng_destroy(0u), "0 isn't a generator to destroy")
 
     // physics2d (Box2D): a setter's bool, and a vector returned by value (float2); off until enabled
     check(!wgf_app_is_physics2d_enabled(), "physics2d off before its enable")

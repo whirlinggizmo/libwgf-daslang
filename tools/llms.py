@@ -105,7 +105,7 @@ value)` and `runtime_load_int/float/string(key, default)`, values retained acros
 state (the actors, the resources), so a reload stores only the script's: its handles and its game state.
 - Events are polled, not called back: `wgf_world_pop_events(unsafe(addr(events[0])), count)` fills an \
 `int` array, four ints an event (what happened, the actor, two more), and returns how many it filled. \
-A behavior's name on an actor (`wgf_behavior_get_name`) is how a script finds its own code for it.
+A behavior's name on an actor (`wgf_actor_get_behavior_name`) is how a script finds its own code for it.
 - Publish what a check reads with `wgf_probe_set_value` and `wgf_probe_set_text`; an autopilot file flies \
 the game headless and expects on them (`LIBWGF_AUTOPILOT=<file> build/<app>`).
 - `python3 <libwgf-daslang>/tools/new.py <dir>` creates an application; `cmake -B build \
@@ -118,6 +118,8 @@ the game headless and expects on them (`LIBWGF_AUTOPILOT=<file> build/<app>`).
 is none. `wgf_handle_is_alive` is what code that expects a handle may be dead queries first.
 - An enum is `int`: pass its constant (`WGF_KEY_SPACE`). Flags are `uint` constants, combined with `|` \
 (`WGF_WINDOW_FLAG_MSAA | WGF_WINDOW_FLAG_VSYNC_OFF`), as the calls that accept them are; the index marks each set.
+- A constant is a daslang constant (`WGF_COLOR_RED`), except the global generator: `WGF_RNG_GLOBAL` is \
+`wgf_rng_get_global()`, which returns 0 before the library starts.
 - A vector or a quaternion accepted or returned by value is `float2`, `float3`, or `float4` (x, y, z, w).
 - Text is `string`. A string a call returns is libwgf's until the next call changes it: `clone_string` it to \
 retain it.
@@ -163,11 +165,10 @@ class Api:
         self.enums = {}
         for e in data['enums']:
             self.enums.setdefault(e['header'], []).append(e)
-        self.defines = {}
-        for d in data['defines']:
-            value = d['value'].strip()
-            if value.isdigit() or (value.startswith('wgf_color_get(') and value.endswith(')')):
-                self.defines.setdefault(d['header'], []).append(d['name'])
+        self.defines = {}  # header path -> the names of its constants a script reaches as constants
+        for c in data['constants']:
+            if 'call' not in c or c['args']:
+                self.defines.setdefault(c['header'], []).append(c['name'])
         self.signature = signature
 
 
