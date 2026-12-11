@@ -57,10 +57,6 @@ FREE_GB = 20  # the disk an entrant's run requires free: its builds
 DOCS = ('llms.txt', 'llms-calls.txt', 'llms-full.txt', 'llms-medium.txt', 'README.md', 'binding/README.md',
         'binding/docs')
 SKILL_URL = 'https://github.com/GaijinEntertainment/daScript/tree/master/skills/daslang'
-# Claude Code's own session variables, so the entrant starts as a session of its own, not a child of this one (helix's list).
-CLAUDE_VARS = ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID',
-               'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_BRIDGE_SESSION_ID',
-               'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_EFFORT')
 MAIN = """options gen2
 
 require wgf_runtime // the binding's host, which calls the [export] functions below
@@ -182,8 +178,11 @@ def environment(entrant, wgf, daslang, display):
     session; the build's three trees named; saves and a cache of its own."""
     env = dict(os.environ, DISPLAY=display, LIBGL_ALWAYS_SOFTWARE='1', XDG_SESSION_TYPE='x11',
                DASLANG_DIR=str(daslang), WGF_HOME=str(wgf), WGF_DASLANG_DIR=str(ROOT))
-    for k in ('XAUTHORITY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'NODE_EXTRA_CA_CERTS') + CLAUDE_VARS:
-        env.pop(k, None)
+    # every Claude Code variable, so the entrant starts as a session of its own, not a child of this one: a fixed
+    # list (helix's) missed CLAUDE_CODE_CHILD_NOTES_DIR (libwgf-beef's finding)
+    for k in [k for k in env if k.startswith('CLAUDE')
+              or k in ('XAUTHORITY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'NODE_EXTRA_CA_CERTS')]:
+        env.pop(k)
     home = entrant.parent / '.home' / entrant.name
     env.update(XDG_DATA_HOME=str(home / 'data'), XDG_CACHE_HOME=str(home / 'cache'))
     (home / 'data').mkdir(parents=True, exist_ok=True)
