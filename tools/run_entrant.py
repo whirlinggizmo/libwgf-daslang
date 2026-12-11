@@ -198,10 +198,10 @@ def environment(entrant, wgf, daslang, display):
     return env
 
 
-def start_xvfb():
+def start_xvfb(screen='1280x1024x24'):
     """Xvfb on a display it picks itself (-displayfd): (the process, ':<n>')."""
     read, write = os.pipe()
-    server = subprocess.Popen(['Xvfb', '-displayfd', str(write), '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'],
+    server = subprocess.Popen(['Xvfb', '-displayfd', str(write), '-screen', '0', screen, '-nolisten', 'tcp'],
                               pass_fds=(write,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                               start_new_session=True)
     os.close(write)
@@ -211,6 +211,11 @@ def start_xvfb():
         server.kill()
         raise RuntimeError("Xvfb didn't start")
     return server, f':{number}'
+
+
+def stop_xvfb(server):
+    os.killpg(server.pid, signal.SIGTERM)
+    server.wait()
 
 
 def main():
@@ -275,8 +280,7 @@ def main():
             log(entrant, f'end exit {code}')
             return 0
     finally:
-        os.killpg(server.pid, signal.SIGTERM)
-        server.wait()
+        stop_xvfb(server)
 
 
 if __name__ == '__main__':
