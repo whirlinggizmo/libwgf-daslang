@@ -102,7 +102,8 @@ build must put libwgf's notices beside its executables. Every build is CMake's.
 | `llms.txt`, `llms-calls.txt`, `llms-medium.txt`, `llms-full.txt` | generated: the index for agents, every call's name by header, the guides, and everything with every call's daslang signature (`tools/llms.py`, which `dasbinding.py` runs) |
 | `binding/` | generated: `module_wgf.cpp` (the module), `wgf_aot.h` (what AOT C++ includes), its README; and `libwgf-api.json`, the libwgf it is made from (a `<WGF_HOME>/libwgf-api.json`) |
 | `host/` | the host: `main.cpp` (dev), `release_main.cpp` (standalone), `module_runtime.cpp` (`wgf_runtime`), `web_hot.js`, and `wgf_daslang.cmake` |
-| `tools/` | `dasbinding.py` (the generator) and `llms.py` (its index for agents), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py` |
+| `tools/` | `dasbinding.py` (the generator) and `llms.py` (its index for agents), `new.py` (a new app from `template/`), `serve_daslang.py` (the web dev server), `check.py`, `run_entrant.py` (an entrant of the Wardens trial) |
+| `trial/wardens/` | the brief of this binding's Wardens trial: a fresh agent building helix's Wardens in daslang, run by `tools/run_entrant.py` |
 | `test/` | the binding's test host and script |
 | `examples/` | `hello`, `asteroids` (libwgf's game), and libwgf's `ui-pinned`, `gfx-model`, `ecs-scene-from-file` and `ecs-scenes`, ported; each `assets/CREDITS.md` states where its files are from |
 | `template/` | `hellowgf`, an app to copy and rename, with an `AGENTS.md` naming the index |

@@ -352,13 +352,17 @@ int main(int argc, char * argv[]) {
         return rc;
     }
 #endif
+    // the script reads the command line with get_command_line_arguments() (`--enemies=50`);
+    // a first argument that isn't an option names the script to run in place of the app's
+    setCommandLineArguments(argc, argv);
+    bool script_given = argc > 1 && argv[1][0] != '-';
 #ifdef __EMSCRIPTEN__
     // the scripts are embedded at /scripts (--embed-file); the web doesn't have a daslib
     // filesystem, so a script may only require builtin modules (and wgf)
-    g_script_path = argc > 1 ? argv[1] : "/scripts/main.das";
+    g_script_path = script_given ? argv[1] : "/scripts/main.das";
     setDasRoot("/");
 #else
-    g_script_path = argc > 1 ? argv[1] : WGF_DASLANG_SCRIPT;  // the app's main.das (CMake)
+    g_script_path = script_given ? argv[1] : WGF_DASLANG_SCRIPT;  // the app's main.das (CMake)
     g_script_path = fs::absolute(g_script_path).string();
     setDasRoot(WGF_DASLANG_DIR);
 #endif

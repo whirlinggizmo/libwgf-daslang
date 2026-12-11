@@ -65,7 +65,8 @@ void on_shutdown(void *) {
 
 } // namespace
 
-int main() {
+int main(int argc, char * argv[]) {
+    das::setCommandLineArguments(argc, argv);   // get_command_line_arguments(), as in the dev host
     g_ctx = std::make_unique<Script>();   // runs the script's global initializers
     if (auto ex = g_ctx->getException()) {
         printf("daslang host: script initialization failed: %s\n", ex);
