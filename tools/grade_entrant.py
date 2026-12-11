@@ -138,7 +138,8 @@ def main():
         parser.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     queue = shutil.which('quiet-turn')
     if queue and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
-        os.execv(queue, [queue, 'run', '--who', args.who, '--note', f'Wardens grading shots {entrant.name}', '--',
+        os.execv(queue, [queue, 'run', '--who', args.who, '--expect', '5',  # two runs of the game, about a minute and a half
+                         '--note', f'Wardens grading shots {entrant.name}', '--',
                          sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
     return shots(entrant, args)
 
