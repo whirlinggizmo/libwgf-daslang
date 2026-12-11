@@ -34,8 +34,13 @@ hidden but for a private display's socket: Xvfb, drawn by Mesa on the CPU, witho
 default device null, no PulseAudio server). The JSON result (usage, cost, turns, duration) goes
 to result.json, stderr to stderr.log, the start and end to run.log.
 
+A run waits for this machine's quiet turn, one queue shared with the other sessions (`quiet-turn
+run`, ~/.local/bin; --who names the run's session, libwgf-daslang by default), and holds it to
+its end; where quiet-turn isn't installed, or the caller holds the machine's turn already
+(QUIET_TURN_HELD), it runs at once (libwgf's runner does the same).
+
 --command runs a shell command in the entrant's environment in place of claude, to check the
-harness (a dry run): the directory may be there already. Linux only (bubblewrap, Xvfb).
+harness (a dry run), without waiting for a turn: the directory may be there already. Linux only (bubblewrap, Xvfb).
 Standard library only.
 """
 import argparse
@@ -217,7 +222,12 @@ def main():
     parser.add_argument('--model', default='sonnet')
     parser.add_argument('--hours', type=float, default=3)
     parser.add_argument('--command')
+    parser.add_argument('--who', default='libwgf-daslang', help="the session the run is quiet-turn's")
     args = parser.parse_args()
+    queue = shutil.which('quiet-turn')
+    if queue and not args.command and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
+        os.execv(queue, [queue, 'run', '--who', args.who, '--note', f'Wardens entrant {args.entrant.name}', '--',
+                         sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
     if not args.daslang or not args.wgf:
         parser.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     entrant = (TRIALS / args.entrant if len(args.entrant.parts) == 1 else args.entrant).resolve()
