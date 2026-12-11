@@ -4,10 +4,12 @@ the game from helix's spec alone, with this binding, under the conditions libwgf
 (libwgf's tools/run_entrant.py: its C and Zen C engines), so its cost and its grade read beside
 theirs.
 
-    tools/run_entrant.py <entrant directory> [--daslang <tree>] [--wgf <libwgf>] [--helix <checkout>]
+    tools/run_entrant.py <entrant> [--daslang <tree>] [--wgf <libwgf>] [--helix <checkout>]
         [--model sonnet] [--hours 3] [--command CMD]
 
-The entrant's directory is created, and must not be there yet unless --command is given, as an
+<entrant> is the entrant's name, its directory ~/projects/local/trials/libwgf-daslang/<entrant>
+(where Rob keeps each binding's trial runs), or a path to a directory elsewhere. The directory
+is created, and must not be there yet unless --command is given, as an
 application tools/new.py creates (CMakeLists.txt, scripts/main.das, AGENTS.md and CLAUDE.md),
 with:
 - brief.md: trial/wardens/brief.md, its {DIR} the directory, {NAME} the game's name, and
@@ -49,6 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BRIEF = ROOT / 'trial' / 'wardens' / 'brief.md'
 NAME = 'wardens'  # the game's name: its executables', its CMake project's
+TRIALS = Path.home() / 'projects' / 'local' / 'trials' / 'libwgf-daslang'  # the entrants' directories
 FREE_GB = 20  # the disk an entrant's run requires free: its builds
 # what a user of the binding reads, at their paths in this checkout (llms.txt links them so)
 DOCS = ('llms.txt', 'llms-calls.txt', 'llms-full.txt', 'llms-medium.txt', 'README.md', 'binding/README.md',
@@ -208,7 +211,7 @@ def start_xvfb():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('entrant', type=Path)
+    parser.add_argument('entrant', type=Path, help=f'a name (a directory in {TRIALS}) or a path')
     parser.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
     parser.add_argument('--wgf', default=os.environ.get('WGF_HOME'), help="a libwgf: unpacked, or a checkout's dist/")
     parser.add_argument('--helix', type=Path, default=ROOT.parent / 'helix', help="helix's checkout (its Wardens template)")
@@ -218,7 +221,8 @@ def main():
     args = parser.parse_args()
     if not args.daslang or not args.wgf:
         parser.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
-    entrant, helix = args.entrant.resolve(), args.helix.resolve()
+    entrant = (TRIALS / args.entrant if len(args.entrant.parts) == 1 else args.entrant).resolve()
+    helix = args.helix.resolve()
     daslang, wgf = Path(args.daslang).resolve(), Path(args.wgf).resolve()
     if not (helix / 'docs/trials/templates/wardens/spec.md').exists():
         sys.exit(f"run_entrant: {helix} doesn't have docs/trials/templates/wardens/spec.md (helix's checkout: --helix)")
