@@ -163,6 +163,23 @@ class Api:
         self.enums = {}
         for e in data['enums']:
             self.enums.setdefault(e['header'], []).append(e)
+        self.typedefs = {}  # header path -> its documented typedefs
+        for t in data['typedefs']:
+            if t.get('doc'):
+                self.typedefs.setdefault(t['header'], []).append(t)
+        # A header's opening comment directly above a declaration is that declaration's doc in libwgf-api.json, the
+        # header's overview empty (libwgf's headers.py): header path -> the declaration's name, its doc the overview.
+        self.openings = {}
+        for h in self.headers:
+            purpose = (h.get('purpose') or '').strip()[:40]
+            if h.get('overview') or not purpose:
+                continue
+            for kind in ('typedefs', 'enums', 'structs', 'functions'):
+                found = next((x for x in data.get(kind, []) if x.get('header') == h['path']
+                              and (x.get('doc') or '').strip().startswith(purpose)), None)
+                if found:
+                    self.openings[h['path']] = found
+                    break
         self.defines = {}  # header path -> the names of its constants
         for c in data['constants']:
             self.defines.setdefault(c['header'], []).append(c['name'])
@@ -287,27 +304,35 @@ def guides(mark, root=ROOT):
 
 def full(api, index_text, guides_text, mark):
     """The index, the guides, then each header: its overview, its calls as daslang signatures with their
-    comments, and its enums' values."""
+    comments, its documented types, and its enums' values."""
     parts = [index_text.rstrip('\n').removesuffix(mark).rstrip('\n'), '',
              guides_text.rstrip('\n').removesuffix(mark).rstrip('\n'), '', '# Every call, by header', '']
     for title in api.index['groups']:
         for h in sorted((h for h in api.headers if h['group'] == title), key=lambda h: Path(h['path']).name):
             path = h['path']
             parts += [f'## {Path(path).name}', '', f'In "{title}".', '']
+            opening = api.openings.get(path)  # the header's opening comment, recorded as a declaration's doc
+            types = [t for t in api.typedefs.get(path, []) if not (opening and t['name'] == opening['name'])]
             if h.get('overview'):
                 parts += [h['overview'].strip(), '']
+            elif opening:
+                parts += [opening['doc'].strip(), '']
             elif h['purpose']:
                 parts += [h['purpose'], '']
             code = []
             for f in api.calls[path]:
-                if f.get('doc'):
+                if f.get('doc') and not (opening and f['name'] == opening['name']):
                     if code:
                         code.append('')
                     code += [f'// {line}'.rstrip() for line in f['doc'].strip().splitlines()]
                 code.append(api.signature(f))
+            for t in types:
+                code.append('')
+                code += [f'// {line}'.rstrip() for line in t['doc'].strip().splitlines()]
+                code.append(f'// {t["name"]}: {"uint" if t["type"] in ("wgf_handle_t", "uint32_t") else t["type"]}')
             for e in api.enums.get(path, []):
                 code.append('')
-                if e.get('doc'):
+                if e.get('doc') and not (opening and e['name'] == opening['name']):
                     code += [f'// {line}'.rstrip() for line in e['doc'].strip().splitlines()]
                 code.append(f'// {e["name"]}: ' + ('uint constants, flags: combine with |' if e.get('flags')
                                                    else 'int constants'))

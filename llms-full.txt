@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 9a26b148f0c8ff9c.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 4cb69198b7f609e8.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -113,6 +113,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - `wgf_audio.h`: Audio as a whole: what every voice (wgf_voice.h) is played through.
 - `wgf_bus.h`: Buses: what voices (wgf_voice.h) and plays (wgf_sound_play) are heard through.
+- `wgf_effect.h`: Effects: what a bus's sound goes through before it is heard (wgf_bus.h). Constants: `WGF_EFFECT_KIND_*`, `WGF_FILTER_*`.
 - `wgf_sound.h`: Sounds: audio data, loaded when created.
 - `wgf_voice.h`: Voices: a voice is one playing of a sound (wgf_sound.h).
 
@@ -156,6 +157,11 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_resource.h`: Resources: the shared, reference-counted data that objects use, such as a texture, mesh, material, font, environment, or shader. Constants: `WGF_RESOURCE_STATUS_*`.
 - `wgf_text_buffer.h`: A text buffer: text in memory, UTF-8, which libwgf stores so it isn't passed in each time.
 - `wgf_texture.h`: A texture: an image on the GPU, loaded from a file. Constants: `WGF_TEXTURE_WRAP_*`, `WGF_TEXTURE_FILTER_*`, `WGF_TEXTURE_READ_STATUS_*`.
+
+## The network: web services, online play
+
+- `wgf_http.h`: HTTP requests: a leaderboard, a login, a web service. Constants: `WGF_HTTP_TASK_STATUS_*`.
+- `wgf_websocket.h`: WebSockets: a connection to a server that stays open, for messages each way as a game runs. Constants: `WGF_WEBSOCKET_STATUS_*`.
 
 ## Testing and debugging without watching
 
@@ -764,6 +770,10 @@ def wgf_app_has_option(name : string) : bool
 def wgf_app_get_option(name : string) : string
 def wgf_app_get_option_int(name : string; otherwise : int) : int
 def wgf_app_get_option_float(name : string; otherwise : float) : float
+
+// A function wgf_app_run calls. `user` is the pointer given to wgf_app_run, passed back
+// unchanged.
+// wgf_app_callback_t: void (*)(void *)
 ```
 
 ## wgf_log.h
@@ -1753,6 +1763,9 @@ def wgf_actor_is_visible(actor : uint /*wgf_actor_t*/) : bool
 def wgf_actor_set_pickable(actor : uint /*wgf_actor_t*/; pickable : bool) : bool
 def wgf_actor_is_pickable(actor : uint /*wgf_actor_t*/) : bool
 
+// An actor of any type: a handle of kind "gfx.actor".
+// wgf_actor_t: uint
+
 // wgf_actor_kind_t: int constants
 WGF_ACTOR_KIND_NONE = 0
 WGF_ACTOR_KIND_PLAIN = 1
@@ -1781,7 +1794,14 @@ WGF_ACTOR_KEEP_CHILDREN = 1
 
 In "Actors: the tree everything a game shows is in".
 
-An opaque number that refers to an object or a resource that libwgf owns, such as a texture, a model, a voice, or a file task.
+An opaque number that refers to an object or a resource that libwgf owns, such as a
+texture, a model, a voice, or a file task.
+
+0 is never a valid handle. Once what a handle refers to is destroyed, the handle stops
+working, even after libwgf reuses its slot.
+
+A handle is valid only in the running application. Never save one, or send one over the
+network.
 
 ```das
 // Returns the kind of `handle` as "<layer>.<type>", such as "gfx.texture".
@@ -2166,7 +2186,47 @@ WGF_PLAY_STATE_COMPLETE = 3
 
 In "Actors: the tree everything a game shows is in".
 
-The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h), the events they raise, and the simulated actors written out as text.
+The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h),
+the events they raise, and the simulated actors written out as text.
+
+To find the actors with a behavior or a component, see wgf_actor_find_with_behavior
+(wgf_behavior.h) and wgf_actor_find_with_component (wgf_component.h).
+
+Each tick, as it begins, every simulated actor's transform is recorded as it is. After your
+game's tick, the systems run in this order:
+- Lifetimes count down. An actor whose time is up is destroyed.
+- Motion moves each actor by its velocity and spin, damped, with its speed capped.
+- Bounds wrap, clamp, destroy, or bounce an actor that has left its rectangle.
+- Colliders find the overlaps.
+
+Each frame, a simulated actor is drawn between its last two ticks' transforms.
+
+Events are what your game's behaviors receive (wgf_behavior.h). They are queued as they
+happen and popped by your game, in order. Each is four ints: the event and three more.
+
+  CREATED          a behavior added: its actor, its id, 0
+  DESTROYED        a behavior removed, or its actor destroyed: its actor (stale by then,
+                   a name for what it was), its id, 0
+  TRIGGER_ENTER    two colliders starting to overlap, reported to each: the actor, the other,
+                   and the other's collider layer as they met
+  TRIGGER_EXIT     two colliders ceasing to overlap, as TRIGGER_ENTER
+  CONTACT_BEGIN    two solid bodies beginning to touch (wgf_body3d.h, wgf_body2d.h),
+                   reported to each: the actor, the other, and the other's body layer
+  CONTACT_END      two solid bodies ceasing to touch, as CONTACT_BEGIN
+  SCENE_ENTER     a scene coming to the top of the stage's stack (wgf_stage.h): the scene,
+                   the one it covers or replaced (0 for none)
+  SCENE_EXIT      a scene leaving the top: the scene, the one now there (0 for none)
+  JOINT_BREAK      a 2D joint pulled past its break force (wgf_joint2d.h): its actor, its
+                   target (0 for the world), 0
+
+Notes:
+- An actor destroyed while it overlaps another doesn't raise a TRIGGER_EXIT.
+- Events popped in a batch can name an actor your game destroyed while handling an earlier
+  event of the batch. A binding's runtime drops a trigger whose actor or other actor is gone
+  by then.
+- There isn't a callback. A binding pops the events at its tick's start and calls its
+  behaviors itself.
+- At most 65536 events wait. Past that the oldest are dropped, with a warning once.
 
 ```das
 // Returns how many events wait, or pops the oldest off the queue.
@@ -2210,47 +2270,6 @@ def wgf_world_get_listener() : uint /*wgf_actor_t*/
 // with a component or a behavior.
 def wgf_world_dump() : string
 
-// The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h),
-// the events they raise, and the simulated actors written out as text.
-//
-// To find the actors with a behavior or a component, see wgf_actor_find_with_behavior
-// (wgf_behavior.h) and wgf_actor_find_with_component (wgf_component.h).
-//
-// Each tick, as it begins, every simulated actor's transform is recorded as it is. After your
-// game's tick, the systems run in this order:
-// - Lifetimes count down. An actor whose time is up is destroyed.
-// - Motion moves each actor by its velocity and spin, damped, with its speed capped.
-// - Bounds wrap, clamp, destroy, or bounce an actor that has left its rectangle.
-// - Colliders find the overlaps.
-//
-// Each frame, a simulated actor is drawn between its last two ticks' transforms.
-//
-// Events are what your game's behaviors receive (wgf_behavior.h). They are queued as they
-// happen and popped by your game, in order. Each is four ints: the event and three more.
-//
-//   CREATED          a behavior added: its actor, its id, 0
-//   DESTROYED        a behavior removed, or its actor destroyed: its actor (stale by then,
-//                    a name for what it was), its id, 0
-//   TRIGGER_ENTER    two colliders starting to overlap, reported to each: the actor, the other,
-//                    and the other's collider layer as they met
-//   TRIGGER_EXIT     two colliders ceasing to overlap, as TRIGGER_ENTER
-//   CONTACT_BEGIN    two solid bodies beginning to touch (wgf_body3d.h, wgf_body2d.h),
-//                    reported to each: the actor, the other, and the other's body layer
-//   CONTACT_END      two solid bodies ceasing to touch, as CONTACT_BEGIN
-//   SCENE_ENTER     a scene coming to the top of the stage's stack (wgf_stage.h): the scene,
-//                    the one it covers or replaced (0 for none)
-//   SCENE_EXIT      a scene leaving the top: the scene, the one now there (0 for none)
-//   JOINT_BREAK      a 2D joint pulled past its break force (wgf_joint2d.h): its actor, its
-//                    target (0 for the world), 0
-//
-// Notes:
-// - An actor destroyed while it overlaps another doesn't raise a TRIGGER_EXIT.
-// - Events popped in a batch can name an actor your game destroyed while handling an earlier
-//   event of the batch. A binding's runtime drops a trigger whose actor or other actor is gone
-//   by then.
-// - There isn't a callback. A binding pops the events at its tick's start and calls its
-//   behaviors itself.
-// - At most 65536 events wait. Past that the oldest are dropped, with a warning once.
 // wgf_world_event_t: int constants
 WGF_WORLD_EVENT_NONE = 0
 WGF_WORLD_EVENT_CREATED = 1
@@ -2293,7 +2312,12 @@ def wgf_camera2d_get_zoom(camera : uint /*wgf_actor_t*/) : float
 
 In "Draw in 2D: sprites, shapes, text, tile maps, particles".
 
-A color: 8-bit RGBA packed as 0xRRGGBBAA.
+A color: 8-bit RGBA packed as 0xRRGGBBAA. It is a value, not a handle.
+
+0xFF0000FF is opaque red, and 0 is fully transparent. There isn't anything to create or
+destroy: write a literal, take a stock color, or build one.
+
+0 is transparent black, not "unset". A tint that doesn't change anything is white.
 
 ```das
 // Returns the stock color `stock` names, or 0 (transparent) for a value that doesn't name one.
@@ -3066,6 +3090,9 @@ def wgf_font_get_default() : uint /*wgf_font_t*/
 //
 // Returns 0, 0 for empty text, or before gfx is set up.
 def wgf_font_measure(font : uint /*wgf_font_t*/; text : string; size : float) : float2
+
+// A font: a resource, a handle of kind "gfx.font". 0 is the default font.
+// wgf_font_t: uint
 ```
 
 ## wgf_image.h
@@ -3196,6 +3223,29 @@ def wgf_texture_create_from_image(image : uint /*wgf_image_t*/) : uint /*wgf_tex
 // Returns false for a texture not created in code, an image that isn't READY or isn't the
 // texture's size, or a second write in a frame.
 def wgf_texture_write_image(texture : uint /*wgf_texture_t*/; image : uint /*wgf_image_t*/) : bool
+
+// An image on the CPU: RGBA pixels in memory, never on the GPU.
+//
+// Pixels are 8 bits a channel, in rows from the top. You can:
+// - load an image from a file;
+// - generate one: a color, gradients, checks, or noise;
+// - create one from a texture's pixels read back;
+// - read and write it a pixel at a time;
+// - create a texture from it, or save it as a PNG.
+//
+// libwgf doesn't have other pixel formats, or editing beyond a pixel (drawing, resizing,
+// cropping).
+//
+// An image is a resource (wgf_resource.h), a handle of kind "gfx.image".
+// - One loaded from a path is shared, reference counted, and loaded on create. It is
+//   PENDING at once. The file is found (fetched on the web) and decoded on a worker, and the
+//   image becomes READY or FAILED in a later update.
+// - Creating the same path again returns the same image. A pixel set on it is seen through
+//   every handle of it.
+// - One created in code is the application's own, and READY at once.
+// - Release it with wgf_resource_release.
+// - A getter returns 0 or NULL for an image that isn't READY.
+// wgf_image_t: uint
 ```
 
 ## wgf_shape2d.h
@@ -3421,6 +3471,10 @@ def wgf_sheet_find_clip(sheet : uint /*wgf_sheet_t*/; name : string) : int
 // an `event` below 0.
 def wgf_sheet_set_clip_event(sheet : uint /*wgf_sheet_t*/; clip : string; place : int; event : int) : bool
 def wgf_sheet_get_clip_event(sheet : uint /*wgf_sheet_t*/; clip : string; place : int) : int
+
+// A sprite sheet, or an atlas: a texture cut into named frames, with clips. A resource handle of
+// kind "gfx.sheet".
+// wgf_sheet_t: uint
 
 // How a clip runs through its frames.
 // wgf_sheet_direction_t: int constants
@@ -4199,6 +4253,9 @@ def wgf_tilemap_get_tile_terrain(map : uint /*wgf_tilemap_t*/; set : int; gid : 
 // - Tile objects' sprites are created anew.
 def wgf_tilemap_spawn(map : uint /*wgf_tilemap_t*/; parent : uint /*wgf_actor_t*/) : uint /*wgf_actor_t*/
 
+// A Tiled map: a resource handle of kind "gfx.tilemap".
+// wgf_tilemap_t: uint
+
 // What a layer contains.
 // wgf_tilemap_layer_kind_t: int constants
 WGF_TILEMAP_LAYER_KIND_NONE = 0
@@ -4422,6 +4479,34 @@ def wgf_camera3d_screen_to_direction(camera : uint /*wgf_actor_t*/; x : float; y
 In "Draw in 3D: models, materials, lights, shadows".
 
 A cubemap: six square images on the GPU, one for each direction (+X, -X, +Y, -Y, +Z, -Z).
+
+A custom shader samples a cubemap by a direction, as a samplerCube, for a skybox or a
+reflection. See wgf_material_set_cubemap (wgf_material.h), and wgf.glsl for how.
+
+A cubemap is a resource (wgf_resource.h): reference counted and loaded on create.
+- The handle comes back at once, PENDING.
+- Its files are found by the asset layer (fetched on the web). On a worker thread they are
+  decoded, cut into faces, and given their mipmaps.
+- It is uploaded during the runtime's update at the start of a frame.
+- While it is PENDING, a shader samples white.
+- Once it has FAILED (logged, naming the file and why), a shader samples a magenta and
+  black checker.
+
+Each face is as a camera at the middle sees it, looking down that axis. This is OpenGL's
+convention:
+- +X's top is +Y, and its left is +Z.
+- +Y's top is -Z, and its left is -X.
+- +Z's top is +Y, and its left is -X.
+- The negative faces are turned to match.
+
+Pixels are RGBA, 8 bits a channel, as stored. A picture's pixels are sRGB, so convert them
+with wgf_srgb_to_linear in the shader.
+
+A cubemap loads again in place (wgf_asset_reload) when its file is saved, or any of its six:
+- It retains its handle, and is shown as it was until the new file is in.
+- One image's layout is read again from its shape, as AUTO reads it.
+- Six files are all read again, and assembled into a cube once they are all in.
+- A file that doesn't load, or faces of two sizes, retain what it had, with one error logged.
 
 ```das
 // Creates a cubemap from the image file at `path`: PNG, JPEG, BMP, TGA, or GIF's first frame.
@@ -4796,6 +4881,30 @@ In "Draw in 3D: models, materials, lights, shadows".
 
 An environment: the light all around a 3D layer, from a panorama image.
 
+The panorama is an equirectangular (2:1 latitude-longitude) image, either:
+- a .hdr file (Radiance RGBE), at its full brightness, or
+- a PNG or JPEG, taken as sRGB.
+
+An environment lights a layer's PBR models with soft light from every direction, and with
+reflections sharp or blurred by each surface's roughness. It can also be drawn behind them
+(wgf_layer3d_set_environment, wgf_layer3d_set_background).
+
+An environment is a resource (wgf_resource.h): shared, reference counted, and loaded on
+create, as a texture is. It is then uploaded during the runtime's update.
+
+Its preparation takes about 0.2 seconds of a desktop CPU for a 1024 by 512 image.
+- Natively, it runs on a worker thread.
+- On the web, which doesn't have threads, it runs a step of about a millisecond at a time,
+  within the load budget (wgf_resource_set_load_budget). It doesn't lengthen a frame, and takes
+  a few hundred of them.
+- A PNG or JPEG's decoding is one step, as a texture's is.
+
+While it is PENDING, or once it has FAILED (logged once, naming the file), a layer it is
+set on is lit and drawn as if it didn't have one.
+
+A backend that can't filter half-float textures doesn't have environments: each one FAILS, with
+a warning.
+
 ```das
 // Creates an environment from a panorama image file.
 //
@@ -4811,6 +4920,26 @@ def wgf_environment_create(path : string) : uint /*wgf_environment_t*/
 In "Draw in 3D: models, materials, lights, shadows".
 
 A light: an actor that lights the layer it is on (wgf_layer3d.h).
+
+Place and aim it with the actor calls (wgf_actor_look_at). A light shines down its -z.
+
+- Lighting isn't implicit. A layer without lights or ambient light is black.
+- Each model is lit by the up to 8 lights that reach it most, by their brightness and their
+  falloff at its box. Point and spot lights whose range doesn't reach a model are skipped
+  for it.
+- A light shines while it is enabled (with every actor above it) and visible (wgf_actor.h).
+  Hiding it turns it off, and leaves its children as they are, such as a lamp's bulb model
+  under it.
+- Parameters follow glTF's KHR_lights_punctual, and shading follows glTF's materials
+  (wgf_material.h). So lights from glTF tools look the same here.
+- Light colors are sRGB. Lighting happens in linear space.
+- A white directional light of intensity pi (about 3) fully lights a white, rough,
+  non-metal surface facing it.
+- Point and spot lights fall off with the inverse square of distance. They fade smoothly to
+  nothing at their range (0: no limit).
+- Setters store values even where they don't apply to the light's type, such as a range on
+  a directional light.
+- Directional and spot lights can cast shadows (below), turned on for each light.
 
 ```das
 // Creates a white light of intensity 1, without a range limit, and a spot cone of pi/6 to pi/4.
@@ -4926,27 +5055,6 @@ def wgf_light_get_shadow_color(light : uint /*wgf_actor_t*/) : uint /*wgf_color_
 def wgf_light_set_shadow_bias(light : uint /*wgf_actor_t*/; constant : float; slope : float) : bool
 def wgf_light_get_shadow_bias(light : uint /*wgf_actor_t*/) : float2
 
-// A light: an actor that lights the layer it is on (wgf_layer3d.h).
-//
-// Place and aim it with the actor calls (wgf_actor_look_at). A light shines down its -z.
-//
-// - Lighting isn't implicit. A layer without lights or ambient light is black.
-// - Each model is lit by the up to 8 lights that reach it most, by their brightness and their
-//   falloff at its box. Point and spot lights whose range doesn't reach a model are skipped
-//   for it.
-// - A light shines while it is enabled (with every actor above it) and visible (wgf_actor.h).
-//   Hiding it turns it off, and leaves its children as they are, such as a lamp's bulb model
-//   under it.
-// - Parameters follow glTF's KHR_lights_punctual, and shading follows glTF's materials
-//   (wgf_material.h). So lights from glTF tools look the same here.
-// - Light colors are sRGB. Lighting happens in linear space.
-// - A white directional light of intensity pi (about 3) fully lights a white, rough,
-//   non-metal surface facing it.
-// - Point and spot lights fall off with the inverse square of distance. They fade smoothly to
-//   nothing at their range (0: no limit).
-// - Setters store values even where they don't apply to the light's type, such as a range on
-//   a directional light.
-// - Directional and spot lights can cast shadows (below), turned on for each light.
 // wgf_light_type_t: int constants
 WGF_LIGHT_TYPE_DIRECTIONAL = 0
 WGF_LIGHT_TYPE_POINT = 1
@@ -4965,6 +5073,73 @@ WGF_LIGHT_SHADOW_FILTER_SOFTER = 2
 In "Draw in 3D: models, materials, lights, shadows".
 
 A material: how a surface is shaded, its base color, metallic, roughness, and textures read and set by name.
+
+A material is a resource (wgf_resource.h). It is shared and reference counted, and it
+is always created in code, never loaded from a file.
+
+- A mesh comes with its own materials, one for each slot (wgf_mesh_get_material). Every
+  model of that mesh shares them, so changing one changes all of those models. To
+  change a single model, create a material and assign it to that model
+  (wgf_model_set_material).
+- A glTF file's materials are read as any material's, by the names below: a part's
+  material (wgf_model_get_material, or wgf_mesh_get_material on its mesh) has its base
+  color in wgf_material_get_vec4(material, "base_color"), its metallic and roughness in
+  wgf_material_get_float(material, "metallic") and ("roughness"), and its textures in
+  wgf_material_get_texture.
+- wgf_material_create returns a material with glTF's defaults: white, fully metallic,
+  fully rough, opaque, and single sided. You hold one reference to it. Models acquire their
+  own, so release yours when you are done with it (see wgf_resource_release).
+- Shading follows glTF's metallic-roughness model, lit in linear color space.
+- Colors given as wgf_color_t are sRGB, and so are color textures (base color and
+  emissive). Both are converted to linear.
+- Numeric colors (vec3 and vec4 values) are already linear, as glTF's factors are.
+- Metallic-roughness, normal, and occlusion textures contain linear data.
+
+Parameters are set by name. A setter returns false for an unknown name, or for a value
+of the wrong kind (logged). A getter returns 0 in either case.
+
+  name                          kind     default    notes
+  base_color                    vec4     1,1,1,1    linear rgba; alpha drives MASK and BLEND
+  base_color_texture            texture  none       sRGB rgba
+  metallic                      float    1          0..1
+  roughness                     float    1          0..1
+  metallic_roughness_texture    texture  none       green = roughness, blue = metallic
+  normal_texture                texture  none       tangent-space normal map
+  normal_scale                  float    1
+  occlusion_texture             texture  none       red = ambient occlusion
+  occlusion_strength            float    1          0..1
+  emissive                      vec3     0,0,0      linear rgb, may exceed 1
+  emissive_texture              texture  none       sRGB rgb
+
+Each texture <t> above (base_color_texture, and so on) also has these:
+
+  <t>_texcoord                  int      0          texture coordinate set: 0 or 1
+  <t>_offset                    vec2     0,0        texture transform (glTF
+  <t>_rotation                  float    0          KHR_texture_transform):
+  <t>_scale                     vec2     1,1        uv' = offset + rotate(scale * uv)
+
+Scale tiles the texture: 2,2 repeats it twice in each direction. Rotation is in radians,
+counterclockwise in texture space.
+
+Textures repeat, sample smoothly, and use their mipmaps, unless
+wgf_material_set_texture_sampling specifies otherwise. A texture that is still loading draws
+as if it weren't set. The one exception is a base color texture that has FAILED: it
+draws the placeholder checker, as a sprite does.
+
+A custom material (wgf_material_create_custom) is drawn by a shader of your own
+(wgf_shader.h).
+
+- Its parameters and textures are the ones that shader declares. The names above don't
+  apply.
+- They are set with the same calls, by the shader's names: float, int, vec2, vec3, and
+  vec4. set_color sets a vec3 or vec4, and set_int accepts any int.
+- Values set while the shader is still loading are retained, and checked once it is READY.
+  A name the shader doesn't have, or a value of another type, is then dropped with a
+  warning.
+- Its alpha mode, cutoff, and double-sided setting work as they do for any material.
+- It doesn't draw anything until its shader is READY, or anything at all if the shader
+  FAILED.
+  That failure is warned about once.
 
 ```das
 // Creates a material with glTF's defaults.
@@ -5080,6 +5255,43 @@ WGF_ALPHA_MODE_PREMULTIPLIED = 5
 In "Draw in 3D: models, materials, lights, shadows".
 
 A mesh: a shape's triangles on the GPU, drawn by the models created from it (wgf_model.h).
+
+Each corner has a normal, texture coordinates, and a tangent, so any shading can light it.
+Each of its parts is drawn with one of its material slots. A mesh is a resource
+(wgf_resource.h): shared, reference counted, and referenced by its models.
+
+Generated meshes are shapes created in code.
+
+- They are ready at once, even before gfx starts, since they go to the GPU the first time
+  they are drawn.
+- They are centered on the origin, with y up, in units.
+- They are shared by their parameters. The same shape requested again is the same mesh, with
+  one more reference.
+- A generated mesh never changes once created. To size a model differently, scale it, or create
+  another mesh.
+- Each has one material slot: white, not metallic, roughness 0.5. To draw a model of it with
+  another material, see wgf_model_set_material.
+- A create call returns 0 for a size of 0 or less (logged). Counts are clamped to their
+  ranges.
+
+Other meshes:
+
+- A mesh from a file is a glTF file's (wgf_mesh_create, below).
+- A mesh created from numbers is its own, never shared, and can be changed in place. That is an
+  application's own triangles (wgf_mesh_create_triangles) or heights
+  (wgf_mesh_create_heightmap).
+
+  plane     flat in x and z, facing +y. subdivisions: 0..256 more cells each way.
+            Texture coordinates span it once
+  cube      each face has its own corners (sharp edges), textured 0..1 per face
+  sphere    rings 2..256 from pole to pole, segments 3..512 around. u runs around,
+            v pole to pole
+  cylinder  capped. segments 3..512 around
+  cone      tip up, its base capped
+  capsule   height from end to end (at least 2 x radius; less yields a sphere). rings
+            run across both round ends
+  torus     around y. radius is to the middle of the tube, thickness is the tube's
+            radius. rings run around the ring, segments around the tube (3..512)
 
 ```das
 def wgf_mesh_create_plane(width : float; length : float; subdivisions : int) : uint /*wgf_mesh_t*/
@@ -5549,6 +5761,28 @@ In "Draw in 3D: models, materials, lights, shadows".
 
 A custom shader: a shader of your own that draws a material.
 
+- Write a fragment shader against wgf.glsl, and a vertex hook if you like. wgf.glsl describes
+  what libwgf provides to the shader: the surface, its lights, the environment, shadows, and
+  time.
+- Pack it for every graphics backend with wgf-pack-shader name.glsl, which writes
+  name.wgfshader.
+- wgf.glsl and wgf-pack-shader come with libwgf, in a release of it or a checkout's staged
+  dist/ (the folder WGF_HOME names): shaders/wgf.glsl, and bin/<os>-<cpu>/wgf-pack-shader.
+- Load the .wgfshader file here, and draw with it through wgf_material_create_custom
+  (wgf_material.h). The material's parameters and textures are the shader's. Set them by
+  their names with the wgf_material_set_* calls.
+- A surface shader draws a layer's models, but not their shadows. A model casts the shadow
+  of its mesh as it is, without the vertex hook.
+- A screen effect redraws the finished frame (wgf_render_add_effect, wgf_render.h).
+- A shader is a resource (wgf_resource.h): shared by its path, reference counted, and
+  loaded on create. It is PENDING at once, and READY or FAILED in a later update.
+- Materials retain their own references to it.
+- A shader loads again in place (wgf_asset_reload) when its .wgfshader file is saved. Each
+  material drawn by it retains the values and textures the new shader still has, by name
+  and type. One it no longer has is dropped (logged). A file that can't be loaded, or one
+  of the other kind (a surface shader, a screen effect), preserves the shader as it was, with
+  one error logged.
+
 ```das
 // Creates a shader from the .wgfshader file at `path`, under fs's root.
 //
@@ -5564,7 +5798,20 @@ def wgf_shader_create(path : string) : uint /*wgf_shader_t*/
 
 In "Draw in 3D: models, materials, lights, shadows".
 
-A 3D shape: an actor that draws a simple shape on a 3D layer (wgf_layer3d.h), in one color, unlit.
+A 3D shape: an actor that draws a simple shape on a 3D layer (wgf_layer3d.h), in one
+color, unlit.
+
+Use shapes to draw debug views and markers. A shape is one of:
+- a cube or a sphere;
+- a filled rectangle, or a circle's outline, in its local x-y plane;
+- a line, or a line strip.
+
+On a 2D layer it doesn't draw anything. For 2D shapes, see wgf_shape2d.h. Place, turn, scale, and
+parent it with the actor calls.
+
+On a layer, shapes are drawn after its opaque models and before its see-through ones,
+depth tested. A see-through color blends over what is behind it, in the order the shapes
+are found. Lines are a pixel wide.
 
 ```das
 // Creates a shape with nothing to draw yet, white. Returns 0 if there isn't room for another
@@ -5620,20 +5867,6 @@ def wgf_shape3d_get_line_end(shape : uint /*wgf_actor_t*/) : float3
 def wgf_shape3d_set_color(shape : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
 def wgf_shape3d_get_color(shape : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
 
-// A 3D shape: an actor that draws a simple shape on a 3D layer (wgf_layer3d.h), in one
-// color, unlit.
-//
-// Use shapes to draw debug views and markers. A shape is one of:
-// - a cube or a sphere;
-// - a filled rectangle, or a circle's outline, in its local x-y plane;
-// - a line, or a line strip.
-//
-// On a 2D layer it doesn't draw anything. For 2D shapes, see wgf_shape2d.h. Place, turn, scale, and
-// parent it with the actor calls.
-//
-// On a layer, shapes are drawn after its opaque models and before its see-through ones,
-// depth tested. A see-through color blends over what is behind it, in the order the shapes
-// are found. Lines are a pixel wide.
 // wgf_shape3d_kind_t: int constants
 WGF_SHAPE3D_KIND_NONE = 0
 WGF_SHAPE3D_KIND_CUBE = 1
@@ -5650,6 +5883,13 @@ In "Move things over time: cameras that follow, tweens, curves".
 
 An easing: how a tween (wgf_tween.h) runs from its start to its end.
 
+The set is Robert Penner's. Each easing but LINEAR comes in three forms:
+- IN starts slow.
+- OUT ends slow.
+- IN_OUT starts and ends slow.
+
+BACK goes a little past and returns. ELASTIC springs. BOUNCE bounces at the end.
+
 ```das
 // Returns `t` eased by `easing`.
 //
@@ -5658,14 +5898,6 @@ An easing: how a tween (wgf_tween.h) runs from its start to its end.
 // wgf_easing_t's values is treated as LINEAR.
 def wgf_easing_apply(easing : int /*wgf_easing_t*/; t : float) : float
 
-// An easing: how a tween (wgf_tween.h) runs from its start to its end.
-//
-// The set is Robert Penner's. Each easing but LINEAR comes in three forms:
-// - IN starts slow.
-// - OUT ends slow.
-// - IN_OUT starts and ends slow.
-//
-// BACK goes a little past and returns. ELASTIC springs. BOUNCE bounces at the end.
 // wgf_easing_t: int constants
 WGF_EASING_LINEAR = 0
 WGF_EASING_QUAD_IN = 1
@@ -5971,28 +6203,27 @@ WGF_SPLINE_KIND_BEZIER_CUBIC = 4
 
 In "Move things over time: cameras that follow, tweens, curves".
 
-Tweens: move a number, or an actor's position, turn, or scale, to a value over seconds on an ease (wgf_easing.h).
+Tweens: move a number, or an actor's position, turn, or scale, to a value over seconds on an
+ease (wgf_easing.h).
+
+Tweens step on the tick clock (wgf_loop.h), so an autopilot's run is the same each time.
+
+- An actor's tween starts from where the actor is when the tween begins, after its delay.
+- It ends with the actor: a tween of a destroyed actor is released.
+- It waits while its actor is paused (wgf_actor_is_paused_in_tree), which counts the game
+  suspended (wgf_loop_set_suspended).
+- A number's tween doesn't have an actor, so it runs on under an actor's pause; pause it yourself
+  (wgf_tween_set_paused), as in a screen's exit and enter. It waits while the game is
+  suspended, unless it is set not suspendable (wgf_tween_set_suspendable): a pause menu's
+  fade.
+- A tween that ends, its repeats done, is released too. Its handle is then dead (see
+  wgf_handle_is_alive), which is how your game detects that it ended.
+- There can be at most 4096 tweens.
+
+Each call below creates a tween, running. Each returns 0 for `seconds` not above 0 or not
+finite, an actor that isn't one, or no room for another tween.
 
 ```das
-// Tweens: move a number, or an actor's position, turn, or scale, to a value over seconds on an
-// ease (wgf_easing.h).
-//
-// Tweens step on the tick clock (wgf_loop.h), so an autopilot's run is the same each time.
-//
-// - An actor's tween starts from where the actor is when the tween begins, after its delay.
-// - It ends with the actor: a tween of a destroyed actor is released.
-// - It waits while its actor is paused (wgf_actor_is_paused_in_tree), which counts the game
-//   suspended (wgf_loop_set_suspended).
-// - A number's tween doesn't have an actor, so it runs on under an actor's pause; pause it yourself
-//   (wgf_tween_set_paused), as in a screen's exit and enter. It waits while the game is
-//   suspended, unless it is set not suspendable (wgf_tween_set_suspendable): a pause menu's
-//   fade.
-// - A tween that ends, its repeats done, is released too. Its handle is then dead (see
-//   wgf_handle_is_alive), which is how your game detects that it ended.
-// - There can be at most 4096 tweens.
-//
-// Each call below creates a tween, running. Each returns 0 for `seconds` not above 0 or not
-// finite, an actor that isn't one, or no room for another tween.
 def wgf_tween_create(from : float; to : float; seconds : float; easing : int /*wgf_easing_t*/) : uint /*wgf_tween_t*/
 def wgf_tween_move(actor : uint /*wgf_actor_t*/; x : float; y : float; z : float; seconds : float; easing : int /*wgf_easing_t*/) : uint /*wgf_tween_t*/
 def wgf_tween_rotate(actor : uint /*wgf_actor_t*/; x : float; y : float; z : float; seconds : float; easing : int /*wgf_easing_t*/) : uint /*wgf_tween_t*/
@@ -6036,6 +6267,9 @@ def wgf_tween_is_paused(tween : uint /*wgf_tween_t*/) : bool
 // handle that isn't a tween.
 def wgf_tween_set_suspendable(tween : uint /*wgf_tween_t*/; suspendable : bool) : bool
 def wgf_tween_is_suspendable(tween : uint /*wgf_tween_t*/) : bool
+
+// A tween is an object: a handle of kind "ecs.tween".
+// wgf_tween_t: uint
 ```
 
 ## wgf_action.h
@@ -6962,7 +7196,7 @@ def wgf_bus_get_effects() : uint /*wgf_bus_t*/
 // Returns 0 if `parent` isn't a bus, or if there are already 64 buses.
 def wgf_bus_create(parent : uint /*wgf_bus_t*/) : uint /*wgf_bus_t*/
 
-// Destroys `bus`. Its voices, and the buses under it, move to its parent.
+// Destroys `bus`, with its effects (wgf_effect.h). Its voices, and the buses under it, move to its parent.
 //
 // Doesn't do anything for the three buses that always exist, or a handle that isn't a bus.
 def wgf_bus_destroy(bus : uint /*wgf_bus_t*/)
@@ -7005,6 +7239,156 @@ def wgf_bus_get_heard_volume(bus : uint /*wgf_bus_t*/) : float
 // a bus.
 def wgf_bus_fade(bus : uint /*wgf_bus_t*/; volume : float; seconds : float) : bool
 def wgf_bus_is_fading(bus : uint /*wgf_bus_t*/) : bool
+
+// A bus is an object: a handle of kind "audio.bus".
+// wgf_bus_t: uint
+```
+
+## wgf_effect.h
+
+In "Sound and music".
+
+Effects: what a bus's sound goes through before it is heard (wgf_bus.h).
+
+- An effect is added to a bus, after the effects added before it. What the bus's voices and
+  the buses under it make goes through each in that order, then the bus's volume.
+- A bus has at most 8 effects.
+- Each kind has its own settings. A setting's call returns false for an effect of a kind
+  without that setting, and its getter returns 0.
+- It sounds the same natively and in a browser: each kind is the same arithmetic on both.
+- Natively, while no bus has an effect, the mixer costs what it did before effects.
+
+```das
+// Adds a filter to `bus`: what is far from its cutoff is quieter.
+//
+// Its cutoff starts at 1000 Hz and its resonance at 0.7071 (a flat edge).
+//
+// Returns 0 if `bus` isn't a bus, if `kind` isn't a filter kind, or if the bus has 8 effects.
+def wgf_effect_create_filter(bus : uint /*wgf_bus_t*/; kind : int /*wgf_filter_kind_t*/) : uint /*wgf_effect_t*/
+
+// Adds a delay to `bus`: an echo, heard `time` seconds after the sound, and again, each time
+// quieter by its feedback.
+//
+// Its time starts at 0.25 seconds, its feedback at 0.4, and its mix at 0.5.
+//
+// Returns 0 if `bus` isn't a bus, or if the bus has 8 effects.
+def wgf_effect_create_delay(bus : uint /*wgf_bus_t*/) : uint /*wgf_effect_t*/
+
+// Adds a reverb to `bus`: the sound heard in a room, ringing on after it ends (Freeverb).
+//
+// Its room size starts at 0.5, its damping at 0.5, and its mix at 0.3.
+//
+// Returns 0 if `bus` isn't a bus, or if the bus has 8 effects.
+def wgf_effect_create_reverb(bus : uint /*wgf_bus_t*/) : uint /*wgf_effect_t*/
+
+// Removes the effect from its bus, and destroys it.
+//
+// Doesn't do anything for a handle that isn't an effect.
+def wgf_effect_destroy(effect : uint /*wgf_effect_t*/)
+
+// Returns the effect's kind. Returns WGF_EFFECT_KIND_NONE for a handle that isn't an effect.
+def wgf_effect_get_kind(effect : uint /*wgf_effect_t*/) : int /*wgf_effect_kind_t*/
+
+// Returns the bus the effect is on. Returns 0 for a handle that isn't an effect.
+def wgf_effect_get_bus(effect : uint /*wgf_effect_t*/) : uint /*wgf_bus_t*/
+
+// Sets or gets whether the effect is heard. One that isn't lets the sound through unchanged, and
+// keeps its settings. An effect starts enabled.
+//
+// Returns false only for a handle that isn't an effect.
+def wgf_effect_set_enabled(effect : uint /*wgf_effect_t*/; enabled : bool) : bool
+def wgf_effect_is_enabled(effect : uint /*wgf_effect_t*/) : bool
+
+// Sets or gets a filter's kind.
+//
+// Returns false for a value that isn't a filter kind, and for a handle that isn't a filter.
+def wgf_effect_set_filter_kind(effect : uint /*wgf_effect_t*/; kind : int /*wgf_filter_kind_t*/) : bool
+def wgf_effect_get_filter_kind(effect : uint /*wgf_effect_t*/) : int /*wgf_filter_kind_t*/
+
+// Sets or gets a filter's cutoff, in Hz.
+//
+// Clamped to 10 Hz through 22050 Hz, and below half the output's sample rate as it is heard.
+// Returns false for a non-finite or non-positive cutoff, and for a handle that isn't a filter.
+def wgf_effect_set_cutoff(effect : uint /*wgf_effect_t*/; hz : float) : bool
+def wgf_effect_get_cutoff(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets a filter's resonance, its Q: how sharp its edge is, and how loud what is right at
+// its cutoff is.
+//
+// - 0.7071 is a flat edge.
+// - Higher rings at the cutoff. A band pass's band is narrower.
+//
+// Clamped to 0.1 through 30. Returns false for a non-finite or non-positive resonance, and for a
+// handle that isn't a filter.
+def wgf_effect_set_resonance(effect : uint /*wgf_effect_t*/; q : float) : bool
+def wgf_effect_get_resonance(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets a delay's time, in seconds: how long after the sound its echo is heard.
+//
+// Clamped to 0.01 through 2 seconds. Returns false for a non-finite or non-positive time, and for
+// a handle that isn't a delay.
+def wgf_effect_set_delay_time(effect : uint /*wgf_effect_t*/; seconds : float) : bool
+def wgf_effect_get_delay_time(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets a delay's feedback: how loud each echo is against the one before it.
+//
+// - 0 is one echo.
+// - Toward 1 the echoes last longer.
+//
+// Clamped to 0 through 0.95, so its echoes always die away. Returns false for a non-finite or
+// negative feedback, and for a handle that isn't a delay.
+def wgf_effect_set_feedback(effect : uint /*wgf_effect_t*/; feedback : float) : bool
+def wgf_effect_get_feedback(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets a reverb's room size: how long it rings.
+//
+// Clamped to 0 through 1. Returns false for a non-finite or negative size, and for a handle that
+// isn't a reverb.
+def wgf_effect_set_room_size(effect : uint /*wgf_effect_t*/; size : float) : bool
+def wgf_effect_get_room_size(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets a reverb's damping: how fast its high sounds die away against its low ones.
+//
+// - 0 rings bright, as a tiled room.
+// - 1 rings dull, as a room of curtains.
+//
+// Clamped to 0 through 1. Returns false for a non-finite or negative damping, and for a handle
+// that isn't a reverb.
+def wgf_effect_set_damping(effect : uint /*wgf_effect_t*/; damping : float) : bool
+def wgf_effect_get_damping(effect : uint /*wgf_effect_t*/) : float
+
+// Sets or gets how much of a delay's or a reverb's sound is heard against the sound itself.
+//
+// - 0 is the sound alone, as if the effect weren't there.
+// - 1 is the effect's alone.
+//
+// Clamped to 0 through 1. Returns false for a non-finite or negative mix, and for a handle that
+// isn't a delay or a reverb.
+def wgf_effect_set_mix(effect : uint /*wgf_effect_t*/; mix : float) : bool
+def wgf_effect_get_mix(effect : uint /*wgf_effect_t*/) : float
+
+// An effect is an object: a handle of kind "audio.effect".
+// wgf_effect_t: uint
+
+// Effects: what a bus's sound goes through before it is heard (wgf_bus.h).
+//
+// - An effect is added to a bus, after the effects added before it. What the bus's voices and
+//   the buses under it make goes through each in that order, then the bus's volume.
+// - A bus has at most 8 effects.
+// - Each kind has its own settings. A setting's call returns false for an effect of a kind
+//   without that setting, and its getter returns 0.
+// - It sounds the same natively and in a browser: each kind is the same arithmetic on both.
+// - Natively, while no bus has an effect, the mixer costs what it did before effects.
+// wgf_effect_kind_t: int constants
+WGF_EFFECT_KIND_NONE = 0
+WGF_EFFECT_KIND_FILTER = 1
+WGF_EFFECT_KIND_DELAY = 2
+WGF_EFFECT_KIND_REVERB = 3
+
+// wgf_filter_kind_t: int constants
+WGF_FILTER_LOW_PASS = 0
+WGF_FILTER_HIGH_PASS = 1
+WGF_FILTER_BAND_PASS = 2
 ```
 
 ## wgf_sound.h
@@ -7172,6 +7556,10 @@ def wgf_sound_get_bus(sound : uint /*wgf_sound_t*/) : uint /*wgf_bus_t*/
 // by a few milliseconds between platforms, and between a decoded sound and a streamed one on
 // the web. A 10 ms Ogg reads 10.0 natively, and 8.7 and 12.9 in Chromium.
 def wgf_sound_get_duration(sound : uint /*wgf_sound_t*/) : float
+
+// A sound is a resource: a handle of kind "audio.sound", or "audio.sound_streamed" for one
+// created with wgf_sound_create_streamed.
+// wgf_sound_t: uint
 ```
 
 ## wgf_voice.h
@@ -7308,12 +7696,13 @@ def wgf_voice_get_volume(voice : uint /*wgf_voice_t*/) : float
 def wgf_voice_set_pitch(voice : uint /*wgf_voice_t*/; pitch : float) : bool
 def wgf_voice_get_pitch(voice : uint /*wgf_voice_t*/) : float
 
-// Sets or gets the voice's pan, its balance, clamped to [-1, 1] (default: 0).
+// Sets or gets the voice's pan, clamped to [-1, 1] (default: 0).
 //
 // - -1 plays the left only.
-// - 0 plays both.
 // - 1 plays the right only.
-// - Between, the other side fades.
+// - A mono sound is panned at equal power: at 0 each side plays it at 0.707 (3 dB down), so it is
+//   as loud wherever it is.
+// - A stereo sound is balanced: at 0 both sides play as recorded; between, the other side fades.
 //
 // Returns false for a non-finite pan.
 def wgf_voice_set_pan(voice : uint /*wgf_voice_t*/; pan : float) : bool
@@ -7421,6 +7810,9 @@ def wgf_voice_get_queued(voice : uint /*wgf_voice_t*/) : int
 //
 // Returns 0 for a voice that isn't a pushed one.
 def wgf_voice_get_underruns(voice : uint /*wgf_voice_t*/) : int
+
+// A voice is an object: a handle of kind "audio.voice".
+// wgf_voice_t: uint
 ```
 
 ## wgf_behavior.h
@@ -7525,6 +7917,17 @@ In "Game logic on actors: behaviors and components".
 
 Bounds (WGF_COMPONENT_BOUNDS): a rectangle that an actor's position is maintained within.
 
+The rectangle is in the actor's parent's space, at x and y. Each tick, after motion, an
+actor whose position leaves it by more than its margin is wrapped, clamped, or destroyed,
+as its mode specifies.
+
+The rectangle constrains the actor's position, not its picture. For a ball to bounce as its rim
+touches the screen's edge, make the rectangle smaller by its radius on each side.
+
+Defaults: a rectangle at 0, 0, 800 by 600, WRAP, and a margin of 0.
+
+Every call returns false (or 0) for an actor without bounds.
+
 ```das
 // Sets or gets the rectangle. get_rect returns it as x, y, width, height. The setter also
 // returns false for a width or height below 0.
@@ -7551,18 +7954,6 @@ def wgf_bounds_is_visible_area(actor : uint /*wgf_actor_t*/) : bool
 def wgf_bounds_set_margin(actor : uint /*wgf_actor_t*/; margin : float) : bool
 def wgf_bounds_get_margin(actor : uint /*wgf_actor_t*/) : float
 
-// Bounds (WGF_COMPONENT_BOUNDS): a rectangle that an actor's position is maintained within.
-//
-// The rectangle is in the actor's parent's space, at x and y. Each tick, after motion, an
-// actor whose position leaves it by more than its margin is wrapped, clamped, or destroyed,
-// as its mode specifies.
-//
-// The rectangle constrains the actor's position, not its picture. For a ball to bounce as its rim
-// touches the screen's edge, make the rectangle smaller by its radius on each side.
-//
-// Defaults: a rectangle at 0, 0, 800 by 600, WRAP, and a margin of 0.
-//
-// Every call returns false (or 0) for an actor without bounds.
 // wgf_bounds_mode_t: int constants
 WGF_BOUNDS_MODE_WRAP = 0
 WGF_BOUNDS_MODE_CLAMP = 1
@@ -7574,7 +7965,22 @@ WGF_BOUNDS_MODE_BOUNCE = 3
 
 In "Game logic on actors: behaviors and components".
 
-Components: the simulation's data on an actor, run each tick by libwgf's systems (wgf_world.h).
+Components: the simulation's data on an actor, run each tick by libwgf's systems
+(wgf_world.h).
+
+Any actor of any kind can carry components, a 2D layer's UI actors and cameras included. libwgf
+has one kind of object, the actor, arranged like Godot's tree and given components like Unity's:
+- What an actor draws is its kind: a shape, a sprite, a model.
+- What moves it, bounds it, ages it, and finds what it overlaps are its components.
+- What your game does with it are its behaviors (wgf_behavior.h), several to an actor.
+
+An actor with a component or a behavior is simulated (see wgf_actor_snap). Its transform is
+set and read at the tick rate, and it is drawn between its last two ticks, so it moves
+smoothly at any frame rate.
+
+An actor's components are destroyed with it (wgf_actor_destroy). A system that ends an
+actor, such as a lifetime run out or bounds of DESTROY, destroys it and every actor under
+it, after the tick's systems have run.
 
 ```das
 // Adds, removes, or checks for a component on an actor.
@@ -7612,22 +8018,6 @@ def wgf_actor_get_voice(actor : uint /*wgf_actor_t*/) : uint /*wgf_voice_t*/
 def wgf_actor_find_with_component(component : int /*wgf_component_t*/; out : uint? /*wgf_actor_t*/; count : int) : int
 def wgf_actor_count_with_component(component : int /*wgf_component_t*/) : int
 
-// Components: the simulation's data on an actor, run each tick by libwgf's systems
-// (wgf_world.h).
-//
-// Any actor of any kind can carry components, a 2D layer's UI actors and cameras included. libwgf
-// has one kind of object, the actor, arranged like Godot's tree and given components like Unity's:
-// - What an actor draws is its kind: a shape, a sprite, a model.
-// - What moves it, bounds it, ages it, and finds what it overlaps are its components.
-// - What your game does with it are its behaviors (wgf_behavior.h), several to an actor.
-//
-// An actor with a component or a behavior is simulated (see wgf_actor_snap). Its transform is
-// set and read at the tick rate, and it is drawn between its last two ticks, so it moves
-// smoothly at any frame rate.
-//
-// An actor's components are destroyed with it (wgf_actor_destroy). A system that ends an
-// actor, such as a lifetime run out or bounds of DESTROY, destroys it and every actor under
-// it, after the tick's systems have run.
 // wgf_component_t: int constants
 WGF_COMPONENT_NONE = 0
 WGF_COMPONENT_MOTION = 1
@@ -8757,7 +9147,29 @@ WGF_COLLIDER_POLYGON_MAX
 
 In "Collisions and physics".
 
-A joint (WGF_COMPONENT_JOINT2D, wgf_component.h): an actor's body (wgf_body2d.h) held to its target's body, or to the world, on Box2D.
+A joint (WGF_COMPONENT_JOINT2D, wgf_component.h): an actor's body (wgf_body2d.h) held to its
+target's body, or to the world, on Box2D.
+
+The joint is on the actor that moves on it: a door on its frame, a wheel on its car, a lift
+on its shaft. Its target is what it is held to. Use a joint on each link of a chain or a
+bridge, each targeting the one before it. An actor has one joint, so a plank held at both
+ends has a joint, and the next plank's joint holds its other end.
+
+- The anchor is a point on the actor, in its own space (default: its center). The target is
+  held there too: where the anchor is in the world as the joint is created.
+- Angles and translations are measured from where the two were as the joint was created.
+- A joint is created once both bodies are, at a tick. A setting changed creates it again at
+  the next tick, from the bodies as they are then; the bodies' motion is preserved. The motor
+  takes effect at once.
+- A body created again (wgf_body2d.h) creates its joints again.
+- Without a target (0, the default), the actor is held to the world at its anchor.
+- A target that is destroyed, or doesn't have a body, leaves the joint waiting, without
+  holding anything, until it has one.
+
+Defaults: revolute, no target, the anchor at the actor's center, no limits, no motor, no
+spring, the two bodies not colliding with each other, and unbreakable.
+
+Every call returns false (or 0) for an actor without a joint.
 
 ```das
 def wgf_joint2d_set_type(actor : uint /*wgf_actor_t*/; type_ : int /*wgf_joint2d_type_t*/) : bool
@@ -8857,29 +9269,6 @@ def wgf_joint2d_is_broken(actor : uint /*wgf_actor_t*/) : bool
 def wgf_joint2d_get_angle(actor : uint /*wgf_actor_t*/) : float
 def wgf_joint2d_get_translation(actor : uint /*wgf_actor_t*/) : float
 
-// A joint (WGF_COMPONENT_JOINT2D, wgf_component.h): an actor's body (wgf_body2d.h) held to its
-// target's body, or to the world, on Box2D.
-//
-// The joint is on the actor that moves on it: a door on its frame, a wheel on its car, a lift
-// on its shaft. Its target is what it is held to. Use a joint on each link of a chain or a
-// bridge, each targeting the one before it. An actor has one joint, so a plank held at both
-// ends has a joint, and the next plank's joint holds its other end.
-//
-// - The anchor is a point on the actor, in its own space (default: its center). The target is
-//   held there too: where the anchor is in the world as the joint is created.
-// - Angles and translations are measured from where the two were as the joint was created.
-// - A joint is created once both bodies are, at a tick. A setting changed creates it again at
-//   the next tick, from the bodies as they are then; the bodies' motion is preserved. The motor
-//   takes effect at once.
-// - A body created again (wgf_body2d.h) creates its joints again.
-// - Without a target (0, the default), the actor is held to the world at its anchor.
-// - A target that is destroyed, or doesn't have a body, leaves the joint waiting, without
-//   holding anything, until it has one.
-//
-// Defaults: revolute, no target, the anchor at the actor's center, no limits, no motor, no
-// spring, the two bodies not colliding with each other, and unbreakable.
-//
-// Every call returns false (or 0) for an actor without a joint.
 // wgf_joint2d_type_t: int constants
 WGF_JOINT2D_TYPE_REVOLUTE = 0
 WGF_JOINT2D_TYPE_DISTANCE = 1
@@ -9043,7 +9432,38 @@ def wgf_physics3d_overlap_box(x : float; y : float; z : float; width : float; he
 
 In "Collisions and physics".
 
-A wheeled vehicle (WGF_COMPONENT_VEHICLE, wgf_component.h), on an actor with a dynamic body (wgf_body3d.h).
+A wheeled vehicle (WGF_COMPONENT_VEHICLE, wgf_component.h), on an actor with a dynamic body
+(wgf_body3d.h).
+
+Vehicles are an optional part, enabled with wgf_app_enable_vehicles (wgf_app.h), beside
+physics3d's own enable: until then the component is refused (logged once).
+
+A vehicle has wheels on springs, an engine, an automatic gearbox, and differentials. Each
+tick it is driven by your game's intent (see wgf_vehicle_set_input), in the physics world
+(wgf_physics3d.h). It faces its actor's +z, with +y up.
+
+Its wheels are actors under it, given in left and right pairs, front first.
+- Where each wheel is when the vehicle is created is where it attaches, with its spring at
+  rest.
+- Each tick, the wheel's actor is set where the wheel is: steered, sprung, and turning about
+  its own x axis. A model under it with its axle along x shows the wheel.
+- The first pair steers.
+
+Defaults:
+- no wheels
+- an engine of 500 Nm, up to 6000 rpm
+- Jolt's gear ratios
+- rear drive
+- wheels 0.3 meters in radius and 0.2 meters wide
+- 0.3 meters of spring travel, at 1.5 Hz, damped by half
+- 0.5 radians of steering
+- grip 1
+
+Its settings take effect at the next tick, when it is created again from them, at rest, as a
+body's are. A change to its anti-roll bars is the exception: it takes effect at once.
+wgf_vehicle_reset places it at rest where it is.
+
+The calls return false (or 0) for an actor without a vehicle.
 
 ```das
 // Sets or gets the vehicle's wheels: 2 to 8 actors under it, in left and right pairs, front
@@ -9136,38 +9556,6 @@ def wgf_vehicle_get_wheel_slip(actor : uint /*wgf_actor_t*/; index : int) : floa
 // reset it.
 def wgf_vehicle_reset(actor : uint /*wgf_actor_t*/) : bool
 
-// A wheeled vehicle (WGF_COMPONENT_VEHICLE, wgf_component.h), on an actor with a dynamic body
-// (wgf_body3d.h).
-//
-// Vehicles are an optional part, enabled with wgf_app_enable_vehicles (wgf_app.h), beside
-// physics3d's own enable: until then the component is refused (logged once).
-//
-// A vehicle has wheels on springs, an engine, an automatic gearbox, and differentials. Each
-// tick it is driven by your game's intent (see wgf_vehicle_set_input), in the physics world
-// (wgf_physics3d.h). It faces its actor's +z, with +y up.
-//
-// Its wheels are actors under it, given in left and right pairs, front first.
-// - Where each wheel is when the vehicle is created is where it attaches, with its spring at
-//   rest.
-// - Each tick, the wheel's actor is set where the wheel is: steered, sprung, and turning about
-//   its own x axis. A model under it with its axle along x shows the wheel.
-// - The first pair steers.
-//
-// Defaults:
-// - no wheels
-// - an engine of 500 Nm, up to 6000 rpm
-// - Jolt's gear ratios
-// - rear drive
-// - wheels 0.3 meters in radius and 0.2 meters wide
-// - 0.3 meters of spring travel, at 1.5 Hz, damped by half
-// - 0.5 radians of steering
-// - grip 1
-//
-// Its settings take effect at the next tick, when it is created again from them, at rest, as a
-// body's are. A change to its anti-roll bars is the exception: it takes effect at once.
-// wgf_vehicle_reset places it at rest where it is.
-//
-// The calls return false (or 0) for an actor without a vehicle.
 // wgf_vehicle_drive_t: int constants
 WGF_VEHICLE_DRIVE_FRONT = 0
 WGF_VEHICLE_DRIVE_REAR = 1
@@ -9393,6 +9781,12 @@ def wgf_element_is_checked(element : uint /*wgf_element_t*/) : bool
 // handle that isn't a form control.
 def wgf_element_set_enabled(element : uint /*wgf_element_t*/; enabled : bool) : bool
 def wgf_element_is_enabled(element : uint /*wgf_element_t*/) : bool
+
+// A document, a resource: a handle of kind "ui.document".
+// wgf_document_t: uint
+
+// One of a document's elements, an object owned by the document: a handle of kind "ui.element".
+// wgf_element_t: uint
 
 // What happened to an element, as wgf_document_pop_events returns it.
 // wgf_document_event_t: int constants
@@ -10408,6 +10802,60 @@ In "Scenes, levels, and prefabs: a game's structure, in files".
 
 A scene file: a text file of actor trees and prefabs, loaded as a resource.
 
+The trees contain actors with their kinds, components, and behaviors. A scene file loads like any
+resource (wgf_resource.h): on create it is PENDING, then READY, or FAILED with each bad line
+logged.
+
+- Spawning a scene file creates its trees.
+- A prefab is a tree stored in the file to create at run time, as often as you want, such as a
+  rock or a bullet.
+
+A scene file can also describe a whole scene (wgf_scene.h): its layers (a top actor with a
+`layer2d` or `layer3d` line), their cameras and lights, and the scene's own settings (a top
+actor with a `scene` line). wgf_scene_create_from_file makes that scene. Such a file isn't
+spawned, because a layer is never placed under a parent; its prefabs are spawned as any
+file's are (wgf_scene_get_file).
+
+The file is text, a line per fact, so a scene file diffs and merges. wgf_world_dump writes the
+simulated actors in the same format.
+
+The format, `wgf-scene 2`:
+- Flat `actor` and `prefab` blocks, each naming its parent by path (`prefab ship/flame`).
+- In each block, a kind line, component lines, and behavior lines.
+- A behavior's parameters may refer to other actors by name or path (`target=@start_gate`,
+  see wgf_behavior_get_param_actor).
+
+A block under a glTF file's model (`model path=`) that names one of the file's nodes is
+that node. Its lines are applied to the node, and the blocks under it are created, once the
+file has loaded. A block that doesn't name a node is a new actor there, also created then. The
+scene file is retained until then, and the references in that tree are found then.
+
+A scene file loads again in place (wgf_asset_reload) when its file is saved, where scene file reload
+is enabled (wgf_scene_file_enable_reload) before the scene file's actors are created. Its blocks are
+matched to the new file's by their paths, and what the scene file created follows:
+- An actor whose block the new file has retains its handle, and only what the file changed is
+  changed on it: a setting of a new value, a component or a behavior added or removed, a
+  behavior's parameter. What the game did to it (moved it, set its velocity) stays, but
+  where the file changed that same setting. A setting the new file drops is left as it is.
+- An actor whose block is gone is destroyed, with its children. A glTF file's node is left.
+- An actor whose block's kind changed (a shape changed to a sprite) is created again, a new
+  handle.
+- A block new to the file is created under each actor of its parent's block, and a new top
+  block under each parent the scene file was spawned under.
+- A prefab's handle follows its prefab by its name. One the file no longer has is released,
+  and spawning it returns 0. The prefab's spawned copies change as the scene file's actors do.
+- A file that doesn't load preserves the scene file as it was, with its bad lines logged.
+
+Every refusal FAILS the scene file, logging the line with its number. The refusals are:
+- an unknown line, kind, component, or key
+- a value of the wrong shape
+- a path without a parent above it
+- a block inside another
+- a layer, or the `scene` line's block, in a prefab or inside another actor; a second `scene`
+  block; an actor under the `scene` block; in a file that describes a scene, a top actor that
+  isn't a layer
+- a file at version 1, `wgf-scene 1`, whose blocks were entities
+
 ```das
 // Enables loading scene files again in place, or reports whether it is enabled.
 //
@@ -10492,6 +10940,10 @@ def wgf_prefab_spawn_at(prefab : uint /*wgf_prefab_t*/; parent : uint /*wgf_acto
 // Returns the number spawned. Returns 0 for a scene file that isn't READY, or an actor that isn't
 // a placed object layer.
 def wgf_scene_file_spawn_objects(scene_file : uint /*wgf_scene_file_t*/; layer : uint /*wgf_actor_t*/) : int
+
+// One of a scene file's prefabs, found once by its name (wgf_scene_file_find_prefab) and stored. You spawn
+// it as often as you want, without a lookup. It is valid while its scene file is.
+// wgf_prefab_t: uint
 ```
 
 ## wgf_stage.h
@@ -11077,6 +11529,11 @@ def wgf_asset_ping(host : string; timeout_ms : int) : uint /*wgf_asset_task_t*/
 // and for a handle that isn't a ping.
 def wgf_asset_task_get_milliseconds(ping : uint /*wgf_asset_task_t*/) : float
 
+// An asset task: what an ensure, a group, a ping, or a fetch request returns, polled for its
+// status and its progress: a handle of kind "asset.task". A fetch request is a download that the
+// application answers.
+// wgf_asset_task_t: uint
+
 // Assets: where a resource's file comes from.
 //
 // A path is an asset. Creating a resource from a path goes through here, as does every
@@ -11288,6 +11745,10 @@ def wgf_fs_task_get_text(task : uint /*wgf_fs_task_t*/) : string
 // Destroys a task. Returns false for a handle that isn't a task.
 def wgf_fs_task_destroy(task : uint /*wgf_fs_task_t*/) : bool
 
+// A file task: what each request of local storage returns (a read, a write, a listing), polled
+// until it is done: a handle of kind "core.fs_task".
+// wgf_fs_task_t: uint
+
 // wgf_fs_task_status_t: int constants
 WGF_FS_TASK_STATUS_NONE = 0
 WGF_FS_TASK_STATUS_PENDING = 1
@@ -11430,6 +11891,20 @@ In "Loading, files, saves, and downloads".
 
 A text buffer: text in memory, UTF-8, which libwgf stores so it isn't passed in each time.
 
+- Load one from a file (credits, help, dialogue, data a game parses), or create one in code
+  (a chat's history, a log).
+- Read it, set it whole, or add to its end. Its version changes each time its text does,
+  so whatever shows it detects when to lay it out again.
+
+A text buffer is a resource (wgf_resource.h), a handle of kind "asset.text_buffer".
+- One loaded from a path is shared, reference counted, and loaded on create. It is PENDING
+  at once, and READY or FAILED in a later update. Creating the same path again returns the
+  same buffer, so a change to its text is seen through every handle of it.
+- wgf_asset_reload loads it again in place, replacing its text, changes and all.
+- One created in code is the application's own, and READY at once.
+- Release it with wgf_resource_release.
+- A buffer that isn't READY, and the handle 0, read as "".
+
 ```das
 // Creates a text buffer from a file, read as UTF-8 (a byte order mark at its start is
 // dropped).
@@ -11475,6 +11950,16 @@ def wgf_text_buffer_get_version(buffer : uint /*wgf_text_buffer_t*/) : int
 In "Loading, files, saves, and downloads".
 
 A texture: an image on the GPU, loaded from a file.
+
+A texture is a resource (wgf_resource.h): shared, reference counted, and loaded on create.
+- The handle comes back at once, PENDING.
+- The file is found by the asset layer (fetched on the web), then read and decoded on a
+  worker thread.
+- It is uploaded during the runtime's update at the start of a frame.
+- Creating the same path again returns the same texture, with one more reference.
+
+While a texture is PENDING it doesn't draw anything. Once it has FAILED (logged once, naming the
+file), it draws a magenta and black checker in its place, which is hard to miss.
 
 ```das
 // Creates a texture from an image file: PNG, JPEG, BMP, TGA, or GIF (its first frame), or a
@@ -11625,6 +12110,23 @@ def wgf_texture_read_save(read : uint /*wgf_texture_read_t*/; path : string) : u
 // Returns false for a handle that isn't a read.
 def wgf_texture_read_destroy(read : uint /*wgf_texture_read_t*/) : bool
 
+// A texture read back: its pixels in memory.
+//
+// Use it for a screenshot of a render target, a tool, a pixel check, or an image
+// (wgf_image_create_from_read).
+//
+// A read is a task, a handle of kind "gfx.texture_read", polled for its status as every task is.
+// - It is PENDING as it is created.
+// - In the runtime's update at the start of the next frame, it becomes DONE. It then contains
+//   what the texture contained once the frame the read was requested in was drawn.
+// - It becomes FAILED instead where there isn't a GPU to read (a headless build), for a
+//   texture that isn't READY by then or is compressed (a .ktx), or without memory for its
+//   pixels.
+//
+// Reading stalls that update until the GPU has drawn the frame. That is fine for a
+// screenshot, but not for every frame.
+// wgf_texture_read_t: uint
+
 // How a texture is sampled where it is drawn.
 // wgf_texture_wrap_t: int constants
 WGF_TEXTURE_WRAP_REPEAT = 0
@@ -11641,6 +12143,161 @@ WGF_TEXTURE_READ_STATUS_NONE = 0
 WGF_TEXTURE_READ_STATUS_PENDING = 1
 WGF_TEXTURE_READ_STATUS_DONE = 2
 WGF_TEXTURE_READ_STATUS_FAILED = 3
+```
+
+## wgf_http.h
+
+In "The network: web services, online play".
+
+HTTP requests: a leaderboard, a login, a web service. A request returns a task at once, which
+is polled until it is DONE:
+
+    task = wgf_http_request("GET", "https://example.com/scores", NULL, NULL, 0);
+    ...each frame, until it isn't PENDING:
+    if (wgf_http_task_get_status(task) == WGF_HTTP_TASK_STATUS_DONE) {
+        if (wgf_http_task_get_response_code(task) == 200) show(wgf_http_task_get_text(task));
+        wgf_http_task_destroy(task);
+    }
+
+- Use wgf_asset.h for a game's own files: it caches them.
+- A status changes at the start of a frame, never inside a call.
+- On the web the browser makes the request: another site's server must allow the page's
+  (CORS), and a page on https can't request an http URL.
+- Natively the system's client makes it: WinHTTP on Windows, libcurl on Linux, and Java's on
+  Android. On macOS every request fails.
+- Redirects are followed. A server's certificate is always verified.
+
+```das
+// Requests `url`, and returns a task.
+//
+// - `method` is the request's method, such as "GET", "POST", "PUT", or "DELETE". Android's client
+//   doesn't have "PATCH".
+// - `headers` is the request's headers, one "Name: value" a line. NULL or "" sends none of the
+//   application's own.
+// - `data` is the request's body, `size` bytes, copied before the call returns. NULL with a size
+//   of 0 sends none. A "GET" doesn't have one.
+//
+// Six requests are made at once. One past that waits, PENDING.
+//
+// Returns 0 (logged) if `url` isn't an http or https URL, if `method` isn't a word in capital
+// letters, if a header isn't "Name: value", if `data` is NULL with a size, if a "GET" or a "HEAD"
+// has data, or if there isn't room for another task.
+def wgf_http_request(method : string; url : string; headers : string; data : uint8 const?; size : int) : uint /*wgf_http_task_t*/
+
+// Sets or gets how long a request may take, in seconds (default: 30). 0 doesn't limit it.
+//
+// It applies to the requests made after it. One that takes longer is FAILED. The setter returns
+// false for a number below 0, or one that isn't finite.
+def wgf_http_set_timeout(seconds : float) : bool
+def wgf_http_get_timeout() : float
+
+// Reads a task. A getter returns NONE, 0, "", or NULL for a handle that isn't a task.
+def wgf_http_task_get_status(task : uint /*wgf_http_task_t*/) : int /*wgf_http_task_status_t*/
+
+// Returns a DONE task's response code, such as 200 or 404. Returns 0 until it is DONE.
+def wgf_http_task_get_response_code(task : uint /*wgf_http_task_t*/) : int
+
+// Returns a DONE task's response headers, one "name: value" a line, each name in small letters.
+// On the web another site's server chooses which of them the page may read.
+def wgf_http_task_get_headers(task : uint /*wgf_http_task_t*/) : string
+
+// Returns why a task is FAILED, as a person reads it. Returns "" for any other.
+def wgf_http_task_get_error(task : uint /*wgf_http_task_t*/) : string
+
+// Returns a DONE task's response body, and its size in bytes.
+//
+// The bytes end in a NUL, so they also read as text. They are valid until the task is destroyed.
+// Any other task returns NULL, 0, and "". A body past 64 MB fails its task.
+def wgf_http_task_get_data(task : uint /*wgf_http_task_t*/) : uint8 const?
+def wgf_http_task_get_data_size(task : uint /*wgf_http_task_t*/) : int
+def wgf_http_task_get_text(task : uint /*wgf_http_task_t*/) : string
+
+// Destroys a task. One that is PENDING is given up: its answer is discarded, though the server
+// may have received the request. Returns false for a handle that isn't a task.
+def wgf_http_task_destroy(task : uint /*wgf_http_task_t*/) : bool
+
+// An HTTP task: what a request returns, polled until it isn't PENDING: a handle of kind
+// "net.http_task".
+// wgf_http_task_t: uint
+
+// wgf_http_task_status_t: int constants
+WGF_HTTP_TASK_STATUS_NONE = 0
+WGF_HTTP_TASK_STATUS_PENDING = 1
+WGF_HTTP_TASK_STATUS_DONE = 2
+WGF_HTTP_TASK_STATUS_FAILED = 3
+```
+
+## wgf_websocket.h
+
+In "The network: web services, online play".
+
+WebSockets: a connection to a server that stays open, for messages each way as a game runs.
+
+    socket = wgf_websocket_create("wss://example.com/play");
+    ...each frame:
+    if (wgf_websocket_get_status(socket) == WGF_WEBSOCKET_STATUS_OPEN) ...it may send
+    while (wgf_websocket_pop_message(socket)) read(wgf_websocket_get_text(socket));
+
+- A status changes, and messages arrive, at the start of a frame, never inside a call.
+- Messages arrive whole, in the order sent.
+- A page on https can't open a ws URL: it requires wss, which is encrypted.
+- Natively it is made on Windows, Linux, and Android. On macOS each is CLOSED at once. A wss
+  server's certificate is always verified.
+
+```das
+// Creates a WebSocket, CONNECTING to `url`.
+//
+// Returns 0 (logged) if `url` isn't a ws or wss URL, if it has a fragment ("#"), or if there
+// isn't room for another WebSocket.
+def wgf_websocket_create(url : string) : uint /*wgf_websocket_t*/
+
+// Closes the WebSocket and destroys it. What was sent before is still sent. Returns false for a
+// handle that isn't one.
+def wgf_websocket_destroy(websocket : uint /*wgf_websocket_t*/) : bool
+def wgf_websocket_get_status(websocket : uint /*wgf_websocket_t*/) : int /*wgf_websocket_status_t*/
+
+// Returns why a CLOSED one closed: the code its server gave, such as 1000 (done) or 1001 (going
+// away). 1006 is a connection that couldn't be made, or was lost. Returns 0 until it is CLOSED.
+def wgf_websocket_get_close_code(websocket : uint /*wgf_websocket_t*/) : int
+
+// Returns the reason with that code: the server's, or the system's for 1006. It may be "", and
+// always is for 1006 on the web, where the browser writes the reason to its console.
+def wgf_websocket_get_close_reason(websocket : uint /*wgf_websocket_t*/) : string
+
+// Sends a message: text, or bytes. It is copied before the call returns.
+//
+// Returns false if the WebSocket isn't OPEN, if `text` is NULL, or if `data` is NULL with a size.
+def wgf_websocket_send_text(websocket : uint /*wgf_websocket_t*/; text : string) : bool
+def wgf_websocket_send_data(websocket : uint /*wgf_websocket_t*/; data : uint8 const?; size : int) : bool
+
+// Returns how many messages wait to be popped. Messages wait past the WebSocket's close.
+def wgf_websocket_get_message_count(websocket : uint /*wgf_websocket_t*/) : int
+
+// Pops the next message, which get_text, get_data, and is_text then read,
+// until the next pop or the WebSocket's destroy.
+//
+// Returns false when there isn't one: the getters then read none.
+def wgf_websocket_pop_message(websocket : uint /*wgf_websocket_t*/) : bool
+
+// Returns whether the message popped was sent as text.
+def wgf_websocket_is_text(websocket : uint /*wgf_websocket_t*/) : bool
+
+// Returns the message popped, as text: any message's bytes end in a NUL. Returns "" for none.
+def wgf_websocket_get_text(websocket : uint /*wgf_websocket_t*/) : string
+
+// Returns the message popped, as bytes, and its size. Returns NULL and 0 for none. A message past
+// 16 MB closes the WebSocket.
+def wgf_websocket_get_data(websocket : uint /*wgf_websocket_t*/) : uint8 const?
+def wgf_websocket_get_data_size(websocket : uint /*wgf_websocket_t*/) : int
+
+// A WebSocket is an object: a handle of kind "net.websocket".
+// wgf_websocket_t: uint
+
+// wgf_websocket_status_t: int constants
+WGF_WEBSOCKET_STATUS_NONE = 0
+WGF_WEBSOCKET_STATUS_CONNECTING = 1
+WGF_WEBSOCKET_STATUS_OPEN = 2
+WGF_WEBSOCKET_STATUS_CLOSED = 3
 ```
 
 ## wgf_debug.h
@@ -11906,11 +12563,18 @@ In "Math and random numbers".
 
 A 4 by 4 matrix: 16 floats, column by column (m[column * 4 + row]), without padding.
 
+This is the layout OpenGL and shaders expect. A point is a column vector on the right, so
+mul(a, b) applied to a point applies b first, then a.
+
+Space is right-handed. A camera looks down its -z, with +y up.
+
 ## wgf_quat.h
 
 In "Math and random numbers".
 
 A rotation, as a unit quaternion: 4 floats, x y z w, without padding.
+
+The identity is (0, 0, 0, 1).
 
 ## wgf_rng.h
 
@@ -11976,6 +12640,9 @@ def wgf_rng_next_int(rng : uint /*wgf_rng_t*/; min : int; max : int) : int
 // Returns how many were shuffled. Returns 0 if `values` is NULL, and for a handle that
 // isn't a generator.
 def wgf_rng_shuffle(rng : uint /*wgf_rng_t*/; values : int?; count : int) : int
+
+// A generator: a handle of kind "core.rng".
+// wgf_rng_t: uint
 
 // constants
 WGF_RNG_GLOBAL
@@ -12043,11 +12710,15 @@ In "Math and random numbers".
 
 A vector of 2 floats, in order, without padding.
 
+The layout is a contract with every binding, and never changes.
+
 ## wgf_vec3.h
 
 In "Math and random numbers".
 
 A vector of 3 floats, in order, without padding.
+
+The layout is a contract with every binding, and never changes.
 
 ## wgf_vec4.h
 
@@ -12055,4 +12726,6 @@ In "Math and random numbers".
 
 A vector of 4 floats, in order, without padding.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 9a26b148f0c8ff9c): edit the generator, not this. -->
+The layout is a contract with every binding, and never changes.
+
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 4cb69198b7f609e8): edit the generator, not this. -->
