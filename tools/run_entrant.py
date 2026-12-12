@@ -46,6 +46,7 @@ harness (a dry run), without waiting for a turn: the directory may be there alre
 Standard library only.
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -201,6 +202,41 @@ def environment(entrant, wgf, daslang, display):
     return env
 
 
+def transcript(entrant):
+    """The entrant's session transcript, the newest under ~/.claude/projects for its directory
+    (Claude Code names that directory for the path, each character but a letter or a digit a
+    hyphen), or None."""
+    folder = Path.home() / '.claude' / 'projects' / re.sub(r'[^A-Za-z0-9]', '-', str(entrant))
+    files = sorted(folder.glob('*.jsonl'), key=lambda p: p.stat().st_mtime) if folder.is_dir() else []
+    return files[-1] if files else None
+
+
+def from_transcript(entrant, hours):
+    """result.json for an entrant stopped at its deadline, which wrote none (claude -p writes its
+    JSON only at the end): its turns and its tokens summed from its transcript, each message
+    counted once, without a cost (no price is kept here). libwgf's runner does the same."""
+    path = transcript(entrant)
+    usage = {'input_tokens': 0, 'output_tokens': 0, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0}
+    seen = set()  # a message written in several entries, a content block each, is counted once
+    if path:
+        for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            message = entry.get('message') if isinstance(entry, dict) else None
+            if entry.get('type') != 'assistant' or not isinstance(message, dict) or message.get('id') in seen:
+                continue
+            seen.add(message.get('id'))
+            for key in usage:
+                usage[key] += int((message.get('usage') or {}).get(key) or 0)
+    result = {'type': 'result', 'subtype': 'error_timeout', 'is_error': True, 'duration_ms': int(hours * 3600 * 1000),
+              'num_turns': len(seen), 'usage': usage, 'total_cost_usd': None,
+              'transcript': str(path) if path else None,
+              'note': 'stopped at its deadline: made by run_entrant.py from the transcript'}
+    (entrant / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+
+
 def start_xvfb(screen='1280x1024x24'):
     """Xvfb on a display it picks itself (-displayfd): (the process, ':<n>')."""
     read, write = os.pipe()
@@ -284,6 +320,8 @@ def main():
                                           timeout=args.hours * 3600).returncode
                 except subprocess.TimeoutExpired:
                     code = 'timeout'
+            if code == 'timeout':  # result.json was left empty: made from the transcript
+                from_transcript(entrant, args.hours)
             log(entrant, f'end exit {code}')
             return 0
     finally:

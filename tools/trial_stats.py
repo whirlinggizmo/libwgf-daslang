@@ -25,13 +25,6 @@ RUN = re.compile(r'(^|[\s;&|(])(\./)?build/' + run_entrant.NAME + r'(_release)?(
 ERROR = re.compile(r'\berror\b', re.IGNORECASE)
 
 
-def transcript(entrant):
-    """The entrant's session transcript: ~/.claude/projects/<its directory, dashed>/*.jsonl."""
-    folder = Path.home() / '.claude' / 'projects' / re.sub(r'[^A-Za-z0-9]', '-', str(entrant))
-    files = sorted(folder.glob('*.jsonl'), key=lambda p: p.stat().st_mtime)
-    return files[-1] if files else None
-
-
 def tokens(k):
     return f'{k / 1e6:.1f}M' if k >= 1e6 else f'{round(k / 1e3)}k' if k >= 1e3 else str(k)
 
@@ -46,7 +39,7 @@ def row(entrant):
                  'cache_read_input_tokens': sum(m.get('cacheReadInputTokens', 0) for m in models.values()),
                  'output_tokens': sum(m.get('outputTokens', 0) for m in models.values())}
     commands, outputs = {}, {}
-    path = transcript(entrant)
+    path = run_entrant.transcript(entrant)
     if path is None:
         sys.exit(f'trial_stats: {entrant} doesn\'t have a session transcript')
     for line in path.read_text(encoding='utf-8').splitlines():
@@ -71,7 +64,8 @@ def row(entrant):
     grades = entrant / 'grading' / 'grades.md'
     met = (sum(1 for l in grades.read_text(encoding='utf-8').splitlines() if re.match(r'\|\s*\d+\s*\|.*\|\s*met\s*\|', l))
            if grades.exists() else None)
-    return (f'| {entrant.name} | ${result.get("total_cost_usd", 0):.2f} | {result.get("duration_ms", 0) / 60000:.1f} min '
+    cost = result.get('total_cost_usd')
+    return (f'| {entrant.name} | {"stopped, no cost" if cost is None else f"${cost:.2f}"} | {result.get("duration_ms", 0) / 60000:.1f} min '
             f'| {result.get("num_turns", "?")} | {lines:,} | {len(builds)} | {len(failed)} | {len(runs)} '
             f'| {usage.get("input_tokens", 0)} | {tokens(usage.get("cache_creation_input_tokens", 0))} '
             f'| {tokens(usage.get("cache_read_input_tokens", 0))} | {tokens(usage.get("output_tokens", 0))} '
