@@ -10,7 +10,7 @@ libwgf counts: lines are the game's own `.das` under scripts/ and its `.glsl`; b
 `cmake --build` commands; failed the commands that failed to compile, a build whose output has
 an error or any command whose output has a daslang compile error (`error[30838]`: the dev host
 compiles scripts/ as it starts, so a compile error comes from a run, not a build); runs its runs of
-build/wardens or build/wardens_release; the tokens result.json's usage (its modelUsage's
+build/wardens or build/wardens_release, or of their headless builds' (build-headless/); the tokens result.json's usage (its modelUsage's
 totals where the usage is only the last turn's). Where items met are graded
 (grading/grades.md), they are counted too. Standard library only.
 """
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_entrant  # noqa: E402
 
 BUILD = re.compile(r'cmake\s+--build')
-RUN = re.compile(r'(^|[\s;&|(])(\./)?build/' + run_entrant.NAME + r'(_release)?(\s|$)')
+RUN = re.compile(r'(^|[\s;&|(])(\./)?build(-headless)?/' + run_entrant.NAME + r'(_release)?(\s|$)')
 ERROR = re.compile(r'\berror\b', re.IGNORECASE)
 DAS_ERROR = re.compile(r'error\[\d+\]')  # a daslang compile error
 

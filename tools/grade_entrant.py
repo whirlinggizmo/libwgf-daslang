@@ -12,8 +12,10 @@ shots is helix's take_screenshots.py with its waits and input unchanged, for thi
 application: build/wardens (the dev host, which compiles scripts/ as it starts, so the shots are
 of the source graded), run from the entrant's directory with --enemies=N --seed=1 in the
 entrant's environment (its saves), on a private display of 1280 x 720 drawn on the CPU.
-Without --click it saves grading/title.png, 4 seconds after start, to find the Play button
-on. With --click it also clicks there and saves play.png, move.png (D held), pause.png (after
+All of an entrant's shots are one quiet run (Rob's, 2026-12-11). Without --click, once
+grading/title.png is taken (4 seconds after start) the game waits on the title for the Play
+button's place, written as `X,Y` to grading/click.txt by whoever looks at it (five minutes at
+most); with --click it is given. It clicks there and saves play.png, move.png (D held), pause.png (after
 Escape), play-later.png and late.png (after Escape again), then runs the game again with
 --enemies=200 for title-crowd.png and crowd.png. What it prints goes to grading/<last shot>.log.
 It waits for the machine's quiet turn (quiet-turn run), as a trial does.
@@ -61,6 +63,12 @@ def play(entrant, env, out, enemies, steps):
                     break
                 if isinstance(action, str):
                     shot(env, out / f'{action}.png')
+                elif action[0] == 'ask':  # the Play button's place, from whoever looks at title.png
+                    action[1].update(ask(out))
+                    xdo(env, 'mousemove', action[1]['x'], action[1]['y'])
+                    xdo(env, 'mousedown', '1')
+                    time.sleep(0.3)
+                    xdo(env, 'mouseup', '1')
                 # a press and its release are held apart, as a frame on the software renderer is long (helix's)
                 elif action[0] == 'click':
                     xdo(env, 'mousemove', str(action[1]), str(action[2]))
@@ -80,6 +88,18 @@ def play(entrant, env, out, enemies, steps):
             process.wait()
 
 
+def ask(out):
+    """The Play button's place: grading/click.txt, `X,Y`, written once title.png is looked at."""
+    answer = out / 'click.txt'
+    print(f'grade_entrant: {out / "title.png"} taken: write the Play button\'s X,Y to {answer}', flush=True)
+    for _ in range(600):  # five minutes
+        if answer.exists() and answer.read_text(encoding='utf-8').strip():
+            x, y = answer.read_text(encoding='utf-8').strip().split(',')
+            return {'x': x.strip(), 'y': y.strip()}
+        time.sleep(0.5)
+    sys.exit(f'grade_entrant: {answer} wasn\'t written in five minutes')
+
+
 def shots(entrant, args):
     if not (entrant / 'build' / run_entrant.NAME).exists():
         sys.exit(f'grade_entrant: {entrant} doesn\'t have build/{run_entrant.NAME}')
@@ -88,14 +108,19 @@ def shots(entrant, args):
     server, display = run_entrant.start_xvfb('1280x720x24')
     try:
         env = run_entrant.environment(entrant, Path(args.wgf), Path(args.daslang), display)
-        if not args.click:
-            play(entrant, env, out, args.enemies, [(4, 'title')])
-            return 0
-        x, y = args.click.split(',')
-        click = ('click', x, y)
+        (out / 'click.txt').unlink(missing_ok=True)
+        if args.click:
+            x, y = args.click.split(',')
+            first = click = ('click', x, y)
+        else:  # asked once title.png is taken, in the same run: one quiet turn for all the shots (Rob's)
+            place = {}
+            first = ('ask', place)
+            click = ('click', None, None)
         play(entrant, env, out, args.enemies, [
-            (4, 'title'), (0, click), (3, 'play'), (0, ('down', 'd')), (0.75, 'move'), (0.75, ('up', 'd')),
+            (4, 'title'), (0, first), (3, 'play'), (0, ('down', 'd')), (0.75, 'move'), (0.75, ('up', 'd')),
             (0, ('key', 'Escape')), (1, 'pause'), (0, ('key', 'Escape')), (8, 'play-later'), (30, 'late')])
+        if not args.click:
+            click = ('click', place['x'], place['y'])
         play(entrant, env, out, 200, [(4, 'title-crowd'), (0, click), (20, 'crowd')])
         return 0
     finally:
@@ -138,7 +163,7 @@ def main():
         parser.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     queue = shutil.which('quiet-turn')
     if queue and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
-        os.execv(queue, [queue, 'run', '--who', args.who, '--expect', '5',  # two runs of the game, about a minute and a half
+        os.execv(queue, [queue, 'run', '--who', args.who, '--expect', '10',  # two runs of the game and a look at the title (Rob's: one run, --expect 10)
                          '--note', f'Wardens grading shots {entrant.name}', '--',
                          sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
     return shots(entrant, args)
