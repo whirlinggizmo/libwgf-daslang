@@ -38,7 +38,7 @@ stderr to stderr.log, the start and end to run.log.
 
 A run takes one of this machine's trial slots (`quiet-turn build --trial`, ~/.local/bin: at most
 3 trials at once, beside ordinary builds, never during a quiet turn; Rob's, 2026-12-11), its
-expected time --expect minutes, 60 by default, its session --who, libwgf-daslang by default.
+expected time --expect minutes, 30 by default, its session --who, libwgf-daslang by default.
 Where quiet-turn isn't installed, or the caller holds the machine's turn already
 (QUIET_TURN_HELD), it runs at once. Trials side by side make a run's wall-clock time not
 comparable with a run alone; its results say how many ran at once.
@@ -276,7 +276,7 @@ def main():
     parser.add_argument('--hours', type=float, default=3)
     parser.add_argument('--command')
     parser.add_argument('--who', default='libwgf-daslang', help="the session the run is quiet-turn's")
-    parser.add_argument('--expect', type=int, default=60, help="the minutes quiet-turn expects the run to take")
+    parser.add_argument('--expect', type=int, default=30, help="the minutes quiet-turn expects the run to take")
     args = parser.parse_args()
     queue = shutil.which('quiet-turn')
     if (queue and not args.command and not os.environ.get(QUEUED)
