@@ -7,7 +7,9 @@ result.json and its session's transcript.
 
 <entrant> is a name (a directory in ~/projects/local/trials/libwgf-daslang) or a path. As
 libwgf counts: lines are the game's own `.das` under scripts/ and its `.glsl`; builds its
-`cmake --build` commands, failed the ones whose output has an error; runs its runs of
+`cmake --build` commands; failed the commands that failed to compile, a build whose output has
+an error or any command whose output has a daslang compile error (`error[30838]`: the dev host
+compiles scripts/ as it starts, so a compile error comes from a run, not a build); runs its runs of
 build/wardens or build/wardens_release; the tokens result.json's usage (its modelUsage's
 totals where the usage is only the last turn's). Where items met are graded
 (grading/grades.md), they are counted too. Standard library only.
@@ -23,6 +25,7 @@ import run_entrant  # noqa: E402
 BUILD = re.compile(r'cmake\s+--build')
 RUN = re.compile(r'(^|[\s;&|(])(\./)?build/' + run_entrant.NAME + r'(_release)?(\s|$)')
 ERROR = re.compile(r'\berror\b', re.IGNORECASE)
+DAS_ERROR = re.compile(r'error\[\d+\]')  # a daslang compile error
 
 
 def tokens(k):
@@ -30,7 +33,11 @@ def tokens(k):
 
 
 def row(entrant):
-    result = json.loads((entrant / 'result.json').read_text(encoding='utf-8'))
+    text = (entrant / 'result.json').read_text(encoding='utf-8') if (entrant / 'result.json').exists() else ''
+    result = json.loads(text) if text.strip() else {}
+    if not result.get('usage'):  # stopped at its deadline: the transcript's totals, without turns or cost
+        totals = run_entrant.transcript_totals(entrant)
+        result = {'usage': totals['usage'], 'num_turns': None, 'total_cost_usd': None, 'duration_ms': 0}
     usage = result.get('usage', {})
     models = result.get('modelUsage') or {}
     if models:  # the whole run's totals, where usage may be its last turn's alone
@@ -56,7 +63,10 @@ def row(entrant):
                     text = ' '.join(t.get('text', '') for t in text if isinstance(t, dict))
                 outputs[part['tool_use_id']] = (text or '', part.get('is_error', False))
     builds = [i for i, c in commands.items() if BUILD.search(c)]
-    failed = [i for i in builds if i in outputs and (outputs[i][1] or ERROR.search(outputs[i][0]))]
+    # the dev host compiles scripts/ as it starts, so a compile error comes from a run, not a build: failed counts
+    # the builds whose output has an error and every other command whose output has a daslang compile error
+    failed = [i for i in commands if i in outputs and (
+        (i in builds and (outputs[i][1] or ERROR.search(outputs[i][0]))) or DAS_ERROR.search(outputs[i][0]))]
     runs = [i for i, c in commands.items() if RUN.search(c)]
     lines = sum(len(p.read_text(encoding='utf-8').splitlines()) for p in entrant.rglob('*')
                 if p.is_file() and 'build' not in p.relative_to(entrant).parts and 'docs' not in p.relative_to(entrant).parts

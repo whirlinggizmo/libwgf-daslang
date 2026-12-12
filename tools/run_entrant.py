@@ -31,8 +31,10 @@ read-only; only ~/.claude (its session), its directory, and its saves (.home/<na
 writable; ~/.claude.json copied in. The checkouts' git histories are hidden, and of the libwgf's
 checkout only its dist/ is there. /tmp and the user's /run sockets (PulseAudio, D-Bus) are
 hidden but for a private display's socket: Xvfb, drawn by Mesa on the CPU, without sound (ALSA's
-default device null, no PulseAudio server). The JSON result (usage, cost, turns, duration) goes
-to result.json, stderr to stderr.log, the start and end to run.log.
+default device null, no PulseAudio server). Its tools are Bash, Read, Write, Edit, Glob and Grep
+alone (from 2026-12-11, daslang.003 on). The JSON result (usage, cost, turns, duration) goes to
+result.json as claude wrote it, the transcript's totals to transcript.json (transcript_totals),
+stderr to stderr.log, the start and end to run.log.
 
 A run takes one of this machine's trial slots (`quiet-turn build --trial`, ~/.local/bin: at most
 3 trials at once, beside ordinary builds, never during a quiet turn; Rob's, 2026-12-11), its
@@ -61,6 +63,7 @@ BRIEF = ROOT / 'trial' / 'wardens' / 'brief.md'
 NAME = 'wardens'  # the game's name: its executables', its CMake project's
 TRIALS = Path.home() / 'projects' / 'local' / 'trials' / 'libwgf-daslang'  # the entrants' directories
 QUEUED = 'WGF_DASLANG_TRIAL_QUEUED'  # set once the run has its trial slot
+TOOLS = 'Bash,Read,Write,Edit,Glob,Grep'  # an entrant's tools, all of them (Rob's, 2026-12-11)
 FREE_GB = 20  # the disk an entrant's run requires free: its builds
 # what a user of the binding reads, at their paths in this checkout (llms.txt links them so)
 DOCS = ('llms.txt', 'llms-calls.txt', 'llms-full.txt', 'llms-medium.txt', 'README.md', 'binding/README.md',
@@ -211,32 +214,36 @@ def transcript(entrant):
     return files[-1] if files else None
 
 
-def from_transcript(entrant, hours):
-    """result.json for an entrant stopped at its deadline, which wrote none (claude -p writes its
-    JSON only at the end): its tokens summed from its transcript, each message counted once, and
-    its assistant messages, without its turns or its cost (no price is kept here). libwgf's runner
-    does the same."""
+def transcript_totals(entrant):
+    """transcript.json: the session's totals from its transcript, written after every run beside
+    result.json, which stays as claude wrote it (libwgf's runner does the same, Rob's, 2026-12-11):
+    claude -p writes its JSON only at the end, so an entrant stopped at its deadline leaves it
+    empty, and one woken for a turn after its answer leaves that turn's alone. Its assistant
+    messages (each counted once; they aren't claude's turns), its tokens summed, and its first and
+    last timestamps. No cost: no price is kept here."""
     path = transcript(entrant)
     usage = {'input_tokens': 0, 'output_tokens': 0, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0}
-    seen = set()  # a message written in several entries, a content block each, is counted once
+    seen, stamps = set(), []  # a message written in several entries, a content block each, is counted once
     if path:
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             try:
                 entry = json.loads(line)
             except ValueError:
                 continue
-            message = entry.get('message') if isinstance(entry, dict) else None
+            if not isinstance(entry, dict):
+                continue
+            if entry.get('timestamp'):
+                stamps.append(entry['timestamp'])
+            message = entry.get('message')
             if entry.get('type') != 'assistant' or not isinstance(message, dict) or message.get('id') in seen:
                 continue
             seen.add(message.get('id'))
             for key in usage:
                 usage[key] += int((message.get('usage') or {}).get(key) or 0)
-    result = {'type': 'result', 'subtype': 'error_timeout', 'is_error': True, 'duration_ms': int(hours * 3600 * 1000),
-              # distinct assistant messages aren't claude's turns (libwgf-beef: 54 against 64), so turns stay unknown
-              'num_turns': None, 'assistant_messages': len(seen), 'usage': usage, 'total_cost_usd': None,
-              'transcript': str(path) if path else None,
-              'note': 'stopped at its deadline: made by run_entrant.py from the transcript'}
-    (entrant / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+    totals = {'transcript': str(path) if path else None, 'assistant_messages': len(seen), 'usage': usage,
+              'first': min(stamps) if stamps else None, 'last': max(stamps) if stamps else None}
+    (entrant / 'transcript.json').write_text(json.dumps(totals, indent=2) + '\n', encoding='utf-8')
+    return totals
 
 
 def start_xvfb(screen='1280x1024x24'):
@@ -315,15 +322,16 @@ def main():
             log(entrant, f'start: model {args.model}, {args.hours} hours, daslang {daslang}, libwgf {wgf}')
             brief = (entrant / 'brief.md').read_text(encoding='utf-8')
             command = ['claude', '-p', brief, '--model', args.model, '--output-format', 'json',
-                       '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep']
+                       # these tools alone (--tools), each approved (--allowedTools): a background wait (Monitor)
+                       # woke one entrant for a turn after its answer, and result.json held that turn alone
+                       '--tools', TOOLS, '--allowedTools', TOOLS]
             with open(entrant / 'result.json', 'w') as out, open(entrant / 'stderr.log', 'w') as err:
                 try:
                     code = subprocess.run(wrap + command, env=env, stdout=out, stderr=err, pass_fds=fds,
                                           timeout=args.hours * 3600).returncode
                 except subprocess.TimeoutExpired:
                     code = 'timeout'
-            if code == 'timeout':  # result.json was left empty: made from the transcript
-                from_transcript(entrant, args.hours)
+            transcript_totals(entrant)
             log(entrant, f'end exit {code}')
             return 0
     finally:
