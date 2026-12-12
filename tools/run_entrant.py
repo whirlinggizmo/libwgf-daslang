@@ -213,8 +213,9 @@ def transcript(entrant):
 
 def from_transcript(entrant, hours):
     """result.json for an entrant stopped at its deadline, which wrote none (claude -p writes its
-    JSON only at the end): its turns and its tokens summed from its transcript, each message
-    counted once, without a cost (no price is kept here). libwgf's runner does the same."""
+    JSON only at the end): its tokens summed from its transcript, each message counted once, and
+    its assistant messages, without its turns or its cost (no price is kept here). libwgf's runner
+    does the same."""
     path = transcript(entrant)
     usage = {'input_tokens': 0, 'output_tokens': 0, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0}
     seen = set()  # a message written in several entries, a content block each, is counted once
@@ -231,7 +232,8 @@ def from_transcript(entrant, hours):
             for key in usage:
                 usage[key] += int((message.get('usage') or {}).get(key) or 0)
     result = {'type': 'result', 'subtype': 'error_timeout', 'is_error': True, 'duration_ms': int(hours * 3600 * 1000),
-              'num_turns': len(seen), 'usage': usage, 'total_cost_usd': None,
+              # distinct assistant messages aren't claude's turns (libwgf-beef: 54 against 64), so turns stay unknown
+              'num_turns': None, 'assistant_messages': len(seen), 'usage': usage, 'total_cost_usd': None,
               'transcript': str(path) if path else None,
               'note': 'stopped at its deadline: made by run_entrant.py from the transcript'}
     (entrant / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')

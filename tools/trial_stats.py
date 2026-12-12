@@ -66,7 +66,7 @@ def row(entrant):
            if grades.exists() else None)
     cost = result.get('total_cost_usd')
     return (f'| {entrant.name} | {"stopped, no cost" if cost is None else f"${cost:.2f}"} | {result.get("duration_ms", 0) / 60000:.1f} min '
-            f'| {result.get("num_turns", "?")} | {lines:,} | {len(builds)} | {len(failed)} | {len(runs)} '
+            f'| {result["num_turns"] if result.get("num_turns") is not None else "unknown"} | {lines:,} | {len(builds)} | {len(failed)} | {len(runs)} '
             f'| {usage.get("input_tokens", 0)} | {tokens(usage.get("cache_creation_input_tokens", 0))} '
             f'| {tokens(usage.get("cache_read_input_tokens", 0))} | {tokens(usage.get("output_tokens", 0))} '
             f'| {met if met is not None else "-"} |')
