@@ -34,11 +34,12 @@ hidden but for a private display's socket: Xvfb, drawn by Mesa on the CPU, witho
 default device null, no PulseAudio server). The JSON result (usage, cost, turns, duration) goes
 to result.json, stderr to stderr.log, the start and end to run.log.
 
-A run waits for this machine's quiet turn, one queue shared with the other sessions (`quiet-turn
-run`, ~/.local/bin; --who names the run's session, libwgf-daslang by default), and holds it to
-its end; where quiet-turn isn't installed, or the caller holds the machine's turn already
-(QUIET_TURN_HELD), it runs at once (libwgf's runner does the same). Its expected time (--expect)
-is its whole budget, --hours.
+A run takes one of this machine's trial slots (`quiet-turn build --trial`, ~/.local/bin: at most
+3 trials at once, beside ordinary builds, never during a quiet turn; Rob's, 2026-12-11), its
+expected time --expect minutes, 45 by default, its session --who, libwgf-daslang by default.
+Where quiet-turn isn't installed, or the caller holds the machine's turn already
+(QUIET_TURN_HELD), it runs at once. Trials side by side make a run's wall-clock time not
+comparable with a run alone; its results say how many ran at once.
 
 --command runs a shell command in the entrant's environment in place of claude, to check the
 harness (a dry run), without waiting for a turn: the directory may be there already. Linux only (bubblewrap, Xvfb).
@@ -58,6 +59,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BRIEF = ROOT / 'trial' / 'wardens' / 'brief.md'
 NAME = 'wardens'  # the game's name: its executables', its CMake project's
 TRIALS = Path.home() / 'projects' / 'local' / 'trials' / 'libwgf-daslang'  # the entrants' directories
+QUEUED = 'WGF_DASLANG_TRIAL_QUEUED'  # set once the run has its trial slot
 FREE_GB = 20  # the disk an entrant's run requires free: its builds
 # what a user of the binding reads, at their paths in this checkout (llms.txt links them so)
 DOCS = ('llms.txt', 'llms-calls.txt', 'llms-full.txt', 'llms-medium.txt', 'README.md', 'binding/README.md',
@@ -229,10 +231,13 @@ def main():
     parser.add_argument('--hours', type=float, default=3)
     parser.add_argument('--command')
     parser.add_argument('--who', default='libwgf-daslang', help="the session the run is quiet-turn's")
+    parser.add_argument('--expect', type=int, default=45, help="the minutes quiet-turn expects the run to take")
     args = parser.parse_args()
     queue = shutil.which('quiet-turn')
-    if queue and not args.command and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
-        os.execv(queue, [queue, 'run', '--who', args.who, '--expect', str(round(args.hours * 60)),  # its whole budget
+    if (queue and not args.command and not os.environ.get(QUEUED)
+            and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(',')):
+        os.environ[QUEUED] = '1'  # quiet-turn build doesn't mark what it runs, as run does: this does, so it runs once
+        os.execv(queue, [queue, 'build', '--trial', '--who', args.who, '--expect', str(args.expect),
                          '--note', f'Wardens entrant {args.entrant.name}', '--',
                          sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
     if not args.daslang or not args.wgf:
