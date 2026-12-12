@@ -10,7 +10,7 @@
 
 ### wgf_app.h
 
-`wgf_app_`: step, stop, enable_autopilot, is_autopilot_enabled, enable_arcade2d, is_arcade2d_enabled, enable_arcade3d, is_arcade3d_enabled, enable_bitmap_fonts, is_bitmap_fonts_enabled, enable_characters, is_characters_enabled, enable_emitters, is_emitters_enabled, enable_environments, is_environments_enabled, enable_gltf, is_gltf_enabled, enable_physics2d, is_physics2d_enabled, enable_physics3d, is_physics3d_enabled, enable_shadows, is_shadows_enabled, enable_vehicles, is_vehicles_enabled, quit, can_quit, is_running, has_option, get_option, get_option_int, get_option_float
+`wgf_app_`: enable_autopilot, is_autopilot_enabled, enable_arcade2d, is_arcade2d_enabled, enable_arcade3d, is_arcade3d_enabled, enable_bitmap_fonts, is_bitmap_fonts_enabled, enable_characters, is_characters_enabled, enable_emitters, is_emitters_enabled, enable_environments, is_environments_enabled, enable_gltf, is_gltf_enabled, enable_physics2d, is_physics2d_enabled, enable_physics3d, is_physics3d_enabled, enable_shadows, is_shadows_enabled, enable_vehicles, is_vehicles_enabled, quit, can_quit, is_running, has_option, get_option, get_option_int, get_option_float
 
 ### wgf_log.h
 

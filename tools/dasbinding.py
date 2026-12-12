@@ -49,6 +49,8 @@ WIDTH = 120  # tools/check_lines.py: at most 120 columns
 SKIPPED = {
     'wgf_app_run': 'the host runs the loop: it calls wgf_app_run with C callbacks that call the script',
     'wgf_app_start': 'the host runs the loop: wgf_app_start accepts C callbacks, as wgf_app_run does',
+    'wgf_app_step': 'it steps a run that wgf_app_start started, which a script doesn\'t',
+    'wgf_app_stop': 'it ends a run that wgf_app_start started, which a script doesn\'t',
 }
 
 # Types the module doesn't bind, and why: a call that accepts or returns one is skipped, listed in the README.

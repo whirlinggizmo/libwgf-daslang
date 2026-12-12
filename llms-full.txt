@@ -662,9 +662,6 @@ The runtime: app opens the window, starts and drives the layers below it, and ru
 frame loop. An application runs through it.
 
 ```das
-def wgf_app_step() : bool
-def wgf_app_stop() : bool
-
 // Lets an autopilot fly this run, or returns whether that is enabled. Call it before
 // wgf_app_run, as a build that is tested or checked does.
 //

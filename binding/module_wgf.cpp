@@ -9077,8 +9077,6 @@ private:
 
     // wgf_app.h
     void bind_wgf_app(ModuleLibrary & lib) {
-        addExtern<DAS_BIND_FUN(wgf_app_step)>(*this, lib, "wgf_app_step", SideEffects::modifyExternal, "wgf_app_step");
-        addExtern<DAS_BIND_FUN(wgf_app_stop)>(*this, lib, "wgf_app_stop", SideEffects::modifyExternal, "wgf_app_stop");
         addExtern<DAS_BIND_FUN(wgf_app_enable_autopilot)>(
             *this, lib, "wgf_app_enable_autopilot",
             SideEffects::modifyExternal,
