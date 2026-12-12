@@ -24,8 +24,11 @@ yourself only when the index doesn't have it.
 
 ## How this application is checked
 
-- An autopilot file flies it headless and reports PASS or FAIL: call `wgf_app_enable_autopilot()`
-  in `configure()` (it links the autopilot's runner, so the template leaves it out), then run
-  `LIBWGF_AUTOPILOT=<file> build/hellowgf`. Publish what matters as probes (`wgf_probe_set_value`)
-  and expect on them in the file; `<libwgf-daslang>/examples/asteroids/autopilot/` has one.
-- A change isn't done until it builds, both executables run, and its autopilot passes.
+- An autopilot file flies it and reports PASS or FAIL: call `wgf_app_enable_autopilot()` in
+  `configure()` (it links the autopilot's runner, so the template leaves it out). Fly it on a
+  headless build, which doesn't draw and so runs as fast as the CPU allows:
+  `cmake -B build-headless -DWGF_HEADLESS=ON && cmake --build build-headless` once (a script
+  change doesn't require a build), then `LIBWGF_AUTOPILOT=<file> build-headless/hellowgf`. Publish
+  what matters as probes (`wgf_probe_set_value`) and expect on them in the file;
+  `<libwgf-daslang>/examples/asteroids/autopilot/` has one.
+- A change isn't done until it builds and its autopilot passes on the headless build.
