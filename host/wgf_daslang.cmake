@@ -2,9 +2,10 @@
 # are <dir>, with <dir>/main.das the main script (the entry points the host calls: configure, init,
 # tick, frame, shutdown, before_reload; frame required). ASSETS: the app's files, copied beside
 # its executables at each build (assets/ in the build folder natively, and in web/ and
-# web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. Beside them
-# too, at each build, libwgf's THIRD_PARTY_NOTICES.md as libwgf-THIRD_PARTY_NOTICES.md, which an
-# application ships. An app's CMakeLists.txt includes this file and calls it once. Natively it builds:
+# web-release/ for the web), so wgf_asset_set_host("assets") finds them everywhere. Beside each
+# executable too, at each link, what it ships (libwgf's wgf_ship.cmake): libwgf's notices, as
+# libwgf-THIRD_PARTY_NOTICES.md, and natively MsQuic where it makes a WebTransport session. An app's
+# CMakeLists.txt includes this file and calls it once. Natively it builds:
 #   <name>          the dev host: compiles the scripts at start, hot-reloads them as they
 #                   change, the AOT C++ of each compiled in (WGF_DASLANG_AOT)
 #   <name>_release  the scripts as a standalone daslang context: without a compiler, .das
@@ -85,29 +86,12 @@ function(wgf_daslang_check_libwgf name)
     endif()
 endfunction()
 
-# libwgf's THIRD_PARTY_NOTICES.md, which an application ships, copied into each of the folders after
-# <name> at each build as libwgf-THIRD_PARTY_NOTICES.md, as wgf_app copies it beside a C application
-function(wgf_daslang_notices name)
-    set(copies)
-    foreach(dir IN LISTS ARGN)
-        list(APPEND copies COMMAND "${CMAKE_COMMAND}" -E make_directory "${dir}"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${wgf_home}/THIRD_PARTY_NOTICES.md"
-                "${dir}/libwgf-THIRD_PARTY_NOTICES.md")
-    endforeach()
-    add_custom_target(${name}_notices ALL ${copies} COMMENT "${name}: libwgf's notices" VERBATIM)
-endfunction()
-
-# MsQuic beside native <target> at each build, if it makes a WebTransport session (libwgf's
-# wgf_msquic.cmake decides, and removes a copy one no longer requires), as wgf_app does for a C application
-function(wgf_daslang_msquic target)
-    if(WIN32)
-        set(msquic "${wgf_lib}/msquic.dll")
-    else()
-        set(msquic "${wgf_lib}/libmsquic.so")
-    endif()
+# what <target> ships with it, placed beside it after each link by libwgf's wgf_ship.cmake (libwgf's
+# docs/BINDINGS.md, "Shipping an application"): its notices, and natively MsQuic where it names it
+function(wgf_daslang_ship target)
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" "-DWGF_MSQUIC_APP=$<TARGET_FILE:${target}>" "-DWGF_MSQUIC_LIBRARY=${msquic}"
-            -P "${wgf_home}/cmake/wgf_msquic.cmake"
+        COMMAND "${CMAKE_COMMAND}" "-DWGF_SHIP_APP=$<TARGET_FILE:${target}>" "-DWGF_SHIP_LIB=${wgf_lib}"
+            -P "${wgf_home}/cmake/wgf_ship.cmake"
         VERBATIM)
 endfunction()
 
@@ -156,7 +140,6 @@ function(wgf_daslang_with_compiler target)
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/liblibDaScriptDyn.so"
             "${DASLANG_DIR}/lib/liblibDaScriptDyn_runtime.so")
         set_target_properties(${target} PROPERTIES BUILD_RPATH "${DASLANG_DIR}/lib")
-        wgf_daslang_msquic(${target})
     endif()
 endfunction()
 
@@ -189,8 +172,8 @@ function(wgf_daslang_release name target runtime dir)
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/${runtime}")
         add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_STRIP} "$<TARGET_FILE:${target}>"
             COMMENT "${name}: strip the release" VERBATIM)
-        wgf_daslang_msquic(${target})
     endif()
+    wgf_daslang_ship(${target})
 endfunction()
 
 function(wgf_daslang_app name)
@@ -222,7 +205,6 @@ function(wgf_daslang_app name)
     else()
         set(beside "${CMAKE_CURRENT_BINARY_DIR}")
     endif()
-    wgf_daslang_notices(${name} ${beside})
     if(arg_ASSETS)
         get_filename_component(assets "${arg_ASSETS}" ABSOLUTE)
         set(copies)
@@ -234,6 +216,7 @@ function(wgf_daslang_app name)
 
     # ---- the dev host ----
     wgf_daslang_compiler_host(${name})
+    wgf_daslang_ship(${name})
     if(EMSCRIPTEN)
         target_compile_definitions(${name} PRIVATE WGF_DASLANG_SCRIPT="/scripts/main.das")
         target_link_options(${name} PRIVATE -sEXPORTED_RUNTIME_METHODS=stackSave,stackRestore,FS)

@@ -30,9 +30,9 @@ python3 <libwgf-daslang>/tools/serve_daslang.py                              # d
 python3 <libwgf-daslang>/tools/serve_daslang.py --site-root build-web/web-release   # release
 ```
 
-Ship `libwgf-THIRD_PARTY_NOTICES.md` with the application: each build copies it beside the executables
-(and into `web/` and `web-release/`). It credits what libwgf vendors.
-If the application makes a WebTransport session, each native build also copies MsQuic (`libmsquic.so`)
+Ship `libwgf-THIRD_PARTY_NOTICES.md` with the application: each link places it beside the executables
+(and in `web/` and `web-release/`). It credits what libwgf vendors.
+If the application makes a WebTransport session, each native link also places MsQuic (`libmsquic.so`)
 beside the executables: ship it too, as a player's machine doesn't have it.
 
 `serve_daslang.py --help` lists its options. Each falls back to an environment variable, then
