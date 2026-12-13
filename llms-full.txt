@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 59c5260c22b88980.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 2fb808df2e67f655.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -158,9 +158,10 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_text_buffer.h`: A text buffer: text in memory, UTF-8, which libwgf stores so it isn't passed in each time.
 - `wgf_texture.h`: A texture: an image on the GPU, loaded from a file. Constants: `WGF_TEXTURE_WRAP_*`, `WGF_TEXTURE_FILTER_*`, `WGF_TEXTURE_READ_STATUS_*`.
 
-## The network: web services, online play
+## The network: web services, online play, a server
 
 - `wgf_http.h`: HTTP requests: a leaderboard, a login, a web service. Constants: `WGF_HTTP_TASK_STATUS_*`.
+- `wgf_net.h`: A network listener: the server's side of the transport. Constants: `WGF_NET_EVENT_*`, `WGF_NET_SESSION_*`, `WGF_NET_STAT_*`, `WGF_NET_*`.
 - `wgf_websocket.h`: WebSockets: a connection to a server that stays open, for messages each way as a game runs. Constants: `WGF_WEBSOCKET_STATUS_*`.
 - `wgf_webtransport.h`: WebTransport: a session with a server over HTTP/3, for a fast game's traffic. Constants: `WGF_WEBTRANSPORT_STATUS_*`.
 
@@ -12170,7 +12171,7 @@ WGF_TEXTURE_READ_STATUS_FAILED = 3
 
 ## wgf_http.h
 
-In "The network: web services, online play".
+In "The network: web services, online play, a server".
 
 HTTP requests: a leaderboard, a login, a web service. A request returns a task at once, which
 is polled until it is DONE:
@@ -12250,9 +12251,182 @@ WGF_HTTP_TASK_STATUS_DONE = 2
 WGF_HTTP_TASK_STATUS_FAILED = 3
 ```
 
+## wgf_net.h
+
+In "The network: web services, online play, a server".
+
+A network listener: the server's side of the transport. It accepts WebSocket or WebTransport
+sessions, and carries their messages and datagrams; what is done with them is the server's. Its
+other end is a client's wgf_websocket or wgf_webtransport. A server offering both creates one
+listener of each kind, and polls each; their sessions and events are alike.
+
+    listener = wgf_net_listener_create_webtransport(4433, "cert.pem", "key.pem");
+    ...each tick:
+    wgf_net_listener_update(listener);
+    while (wgf_net_listener_pop_event(listener)) {
+        session = wgf_net_listener_get_event_session(listener);
+        switch (wgf_net_listener_get_event_type(listener)) {
+        case WGF_NET_EVENT_REQUEST: ...check its path's token: accept_session or reject_session
+        case WGF_NET_EVENT_MESSAGE: ...read get_data
+        ...
+        }
+    }
+    wgf_net_listener_send_message(listener, session, data, size, false);
+
+- It is polled: what happens on its sessions is gathered by update, never delivered by a call
+  into the program. A server in another language (through its FFI: Node, Bun, Haxe) calls update
+  and pops the events on its own thread, each tick; nothing calls back into it.
+- A session is first a REQUEST, which the server accepts or rejects (by its path, its query's
+  token, its origin), then OPEN, then CLOSED, however it ends: every session's CLOSED is popped.
+- A WebSocket listener is on a TCP port, ws:// (wss://, with a certificate, isn't served yet). A
+  WebTransport listener is on a UDP port, and requires a certificate (PEM files), and MsQuic,
+  loaded as wgf_webtransport loads it. The same number serves one of each.
+- A session's messages are framed as wgf_webtransport.h states, so a client of libwgf's, or any
+  that frames them so, exchanges them; a WebSocket's are its own frames, text or bytes. Its
+  WebSockets are pinged every 2 seconds, their round trip measured, and one that doesn't answer
+  for 10 is CLOSED, lost.
+- Native systems alone (Linux, Windows): on the web and Android, create returns 0, logged with
+  why. Every call is made from one thread.
+
+```das
+// Creates a WebSocket listener on a TCP port, on every address (WGF_NET_PORT_ANY for a free one),
+// serving ws://. The certificate and its key, for wss://, are NULL: wss:// isn't served yet.
+//
+// Returns 0, logged with why, if the port can't be listened on, if a certificate is given, or on a
+// system without a listener (the web, Android).
+def wgf_net_listener_create_websocket(port : int; certificate_path : string; key_path : string) : uint /*wgf_net_listener_t*/
+
+// Creates a WebTransport listener on a UDP port, on every address (WGF_NET_PORT_ANY for a free one),
+// with a certificate and its key, PEM files, which WebTransport requires. On Windows it reads them
+// with MsQuic's OpenSSL build (msquic.dll from Microsoft.Native.Quic.MsQuic.OpenSSL, as wgf-echo
+// runs with): the Schannel build an application ships doesn't read a PEM file.
+//
+// Returns 0, logged with why, if the port can't be listened on, if either file is NULL or can't be
+// read, without MsQuic, or on a system without a listener (the web, Android).
+def wgf_net_listener_create_webtransport(port : int; certificate_path : string; key_path : string) : uint /*wgf_net_listener_t*/
+
+// Closes every session and the listener, and destroys them. Returns false for a handle that isn't
+// one.
+def wgf_net_listener_destroy(listener : uint /*wgf_net_listener_t*/) : bool
+
+// Returns the port it listens on. Returns 0 for a handle that isn't one.
+def wgf_net_listener_get_port(listener : uint /*wgf_net_listener_t*/) : int
+
+// Returns the kind of session it accepts: NONE for a handle that isn't one.
+def wgf_net_listener_get_kind(listener : uint /*wgf_net_listener_t*/) : int /*wgf_net_session_kind_t*/
+
+// Gathers what happened on its sessions since the last update into its events, in the order it
+// happened. Returns false for a handle that isn't one.
+def wgf_net_listener_update(listener : uint /*wgf_net_listener_t*/) : bool
+
+// Pops the next event, which the event getters then read, until the next pop.
+//
+// Returns false when there isn't one: the getters then read none.
+def wgf_net_listener_pop_event(listener : uint /*wgf_net_listener_t*/) : bool
+
+// Returns the event popped: its type, and its session. NONE and 0 for none.
+def wgf_net_listener_get_event_type(listener : uint /*wgf_net_listener_t*/) : int /*wgf_net_event_type_t*/
+def wgf_net_listener_get_event_session(listener : uint /*wgf_net_listener_t*/) : uint /*wgf_net_session_t*/
+
+// Returns a MESSAGE's or DATAGRAM's bytes, and their size. They end in a NUL, so a text message
+// reads as text. Returns NULL and 0 for another event.
+def wgf_net_listener_get_data(listener : uint /*wgf_net_listener_t*/) : uint8 const?
+def wgf_net_listener_get_data_size(listener : uint /*wgf_net_listener_t*/) : int
+
+// Returns whether a MESSAGE is text: a WebSocket's text frame. False for bytes, and for
+// WebTransport's, which are bytes.
+def wgf_net_listener_is_event_text(listener : uint /*wgf_net_listener_t*/) : bool
+
+// Returns how a CLOSED session ended: the code the client or the server closed it with (0 unless it
+// gave one; WGF_NET_CLOSE_LOST for a session lost), and its reason, which may be "". 0 and "" for
+// another event.
+def wgf_net_listener_get_event_close_code(listener : uint /*wgf_net_listener_t*/) : int
+def wgf_net_listener_get_event_close_reason(listener : uint /*wgf_net_listener_t*/) : string
+
+// Accepts a REQUEST: its OPEN follows. Returns false for a handle that isn't a session awaiting an
+// answer.
+def wgf_net_listener_accept_session(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : bool
+
+// Rejects a REQUEST with an HTTP status (401 not signed in, 403 refused, 503 full; 400 to 599),
+// which its client reads as its session failing; its CLOSED follows. A request not answered within
+// 5 seconds is rejected with 503.
+//
+// Returns false for a handle that isn't a session awaiting an answer, or a status outside those.
+def wgf_net_listener_reject_session(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/; status : int) : bool
+
+// Returns a session's kind: NONE for a handle that isn't one.
+def wgf_net_listener_get_session_kind(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : int /*wgf_net_session_kind_t*/
+
+// Returns what a session's client asked for: its path with its query ("/play?token=abc"), which a
+// server routes and admits it by, as a browser can't send a header of its own; its origin, the site
+// a browser's page is from ("https://example.com"; "" from a client that isn't a browser's); and its
+// address ("192.168.1.20:51234"). "" for a handle that isn't a session.
+def wgf_net_listener_get_session_path(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : string
+def wgf_net_listener_get_session_origin(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : string
+def wgf_net_listener_get_session_address(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : string
+
+// Returns a session's statistic, as of the call: WGF_NET_STAT_NONE where its kind doesn't have it,
+// and for a handle that isn't an open session. A WebSocket's round trip is its pings'.
+def wgf_net_listener_get_session_stat(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/; stat : int /*wgf_net_stat_t*/) : double
+
+// Sends a session a message: reliable, and in order with the others. Text goes as a WebSocket's
+// text frame where `text` (WebTransport sends bytes either way). It is copied before the call
+// returns.
+//
+// Returns false for a handle that isn't an open session, if `data` is NULL with a size, or if
+// `size` is past 16 MB.
+def wgf_net_listener_send_message(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/; data : uint8 const?; size : int; text : bool) : bool
+
+// Sends a session a datagram, which may be lost. It is copied before the call returns.
+//
+// Returns false for a handle that isn't an open WebTransport session, if `data` is NULL with a
+// size, or if `size` is past get_max_datagram_size.
+def wgf_net_listener_send_datagram(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/; data : uint8 const?; size : int) : bool
+
+// Returns the largest datagram a session sends, in bytes (usually about 1,200): 0 for one that
+// isn't an open WebTransport session.
+def wgf_net_listener_get_max_datagram_size(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/) : int
+
+// Closes a session with a code and a reason (NULL for ""): a WebSocket's code is 1000 or 3000 to
+// 4999, WebTransport's any number from 0. Its CLOSED event follows.
+//
+// Returns false for a handle that isn't an open session, or a WebSocket code outside those.
+def wgf_net_listener_close_session(listener : uint /*wgf_net_listener_t*/; session : uint /*wgf_net_session_t*/; code : int; reason : string) : bool
+
+// A listener and a session are objects: handles of kind "net.listener" and "net.session".
+// wgf_net_listener_t: uint
+
+// wgf_net_event_type_t: int constants
+WGF_NET_EVENT_NONE = 0
+WGF_NET_EVENT_REQUEST = 1
+WGF_NET_EVENT_OPEN = 2
+WGF_NET_EVENT_MESSAGE = 3
+WGF_NET_EVENT_DATAGRAM = 4
+WGF_NET_EVENT_CLOSED = 5
+
+// wgf_net_session_kind_t: int constants
+WGF_NET_SESSION_NONE = 0
+WGF_NET_SESSION_WEBSOCKET = 1
+WGF_NET_SESSION_WEBTRANSPORT = 2
+
+// wgf_net_stat_t: int constants
+WGF_NET_STAT_RTT = 0
+WGF_NET_STAT_RTT_MIN = 1
+WGF_NET_STAT_RTT_VARIANCE = 2
+WGF_NET_STAT_PACKETS_SENT = 3
+WGF_NET_STAT_PACKETS_LOST = 4
+WGF_NET_STAT_BYTES_SENT = 5
+WGF_NET_STAT_BYTES_RECEIVED = 6
+
+// constants
+WGF_NET_PORT_ANY
+WGF_NET_CLOSE_LOST
+WGF_NET_STAT_NONE
+```
+
 ## wgf_websocket.h
 
-In "The network: web services, online play".
+In "The network: web services, online play, a server".
 
 WebSockets: a connection to a server that stays open, for messages each way as a game runs.
 
@@ -12330,7 +12504,7 @@ WGF_WEBSOCKET_STATUS_CLOSED = 3
 
 ## wgf_webtransport.h
 
-In "The network: web services, online play".
+In "The network: web services, online play, a server".
 
 WebTransport: a session with a server over HTTP/3, for a fast game's traffic.
 
@@ -12857,4 +13031,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 59c5260c22b88980): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 2fb808df2e67f655): edit the generator, not this. -->
