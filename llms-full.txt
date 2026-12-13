@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API f0efa489c1b7e81d.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 59c5260c22b88980.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -162,6 +162,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 - `wgf_http.h`: HTTP requests: a leaderboard, a login, a web service. Constants: `WGF_HTTP_TASK_STATUS_*`.
 - `wgf_websocket.h`: WebSockets: a connection to a server that stays open, for messages each way as a game runs. Constants: `WGF_WEBSOCKET_STATUS_*`.
+- `wgf_webtransport.h`: WebTransport: a session with a server over HTTP/3, for a fast game's traffic. Constants: `WGF_WEBTRANSPORT_STATUS_*`.
 
 ## Testing and debugging without watching
 
@@ -1218,7 +1219,10 @@ def wgf_render_end_target()
 // - The read (wgf_texture.h) is DONE then, holding the window's framebuffer at its pixels'
 //   size (wgf_render_get_width times the DPI scale), with the top row first.
 // - In a headless build, the read FAILED.
-// - With wgf_texture_read_save, this takes a screenshot.
+// - With wgf_texture_read_save, this takes a screenshot, in two steps:
+//   1. Call this in a frame.
+//   2. In a later frame, once the read is DONE (wgf_texture_read_get_status), save it with
+//      wgf_texture_read_save.
 //
 // Returns 0 if there isn't room for another read (logged).
 def wgf_render_read_screen() : uint /*wgf_texture_read_t*/
@@ -12105,7 +12109,8 @@ def wgf_texture_read_get_data_size(read : uint /*wgf_texture_read_t*/) : int
 
 // Saves a DONE read's pixels as a PNG file at `path`.
 //
-// With wgf_render_read_screen, this takes a screenshot.
+// With wgf_render_read_screen, this takes a screenshot: the read is requested in one frame,
+// and saved here in a later one, once it is DONE.
 //
 // - The path works as for wgf_fs_write: the file is the application's own, in its data
 //   directory, with its directories created, and a read by the same path finds it. On the
@@ -12315,6 +12320,104 @@ WGF_WEBSOCKET_STATUS_NONE = 0
 WGF_WEBSOCKET_STATUS_CONNECTING = 1
 WGF_WEBSOCKET_STATUS_OPEN = 2
 WGF_WEBSOCKET_STATUS_CLOSED = 3
+```
+
+## wgf_webtransport.h
+
+In "The network: web services, online play".
+
+WebTransport: a session with a server over HTTP/3, for a fast game's traffic.
+
+    session = wgf_webtransport_create("https://example.com:4433/play", NULL);
+    ...each frame:
+    if (wgf_webtransport_get_status(session) == WGF_WEBTRANSPORT_STATUS_OPEN) ...it may send
+    while (wgf_webtransport_pop_datagram(session)) read(wgf_webtransport_get_data(session));
+    while (wgf_webtransport_pop_message(session)) read(wgf_webtransport_get_data(session));
+
+A session carries two kinds of traffic:
+- Datagrams are unreliable and unordered: one may be lost, or arrive before one sent earlier.
+  Positions and inputs are sent as datagrams, each newer than the last.
+- Messages are reliable and ordered, as a WebSocket's are: loot, chat, and a door's state.
+
+- A status changes, and datagrams and messages arrive, at the start of a frame, never inside a
+  call.
+- On the web it is the browser's WebTransport. Natively it is made with MsQuic, which is
+  loaded as the first session is created: libmsquic on Linux, msquic.dll on Windows, from the
+  system or beside the executable. Without MsQuic, and on macOS, Android, and a build with
+  mingw for now, a session is CLOSED at once, its reason saying so.
+
+Messages are framed on one unidirectional stream each way, which each end opens as the session
+opens: a message is its size, as a QUIC variable-length integer (RFC 9000, section 16), then
+its bytes. The first unidirectional stream the server opens is read as its messages. A server
+of any kind speaks this to exchange messages; datagrams are WebTransport's own.
+
+```das
+// Creates a session, CONNECTING to the server at `url`, an https URL.
+//
+// `certificate_hash` pins the server's certificate: the SHA-256 of its DER, as 64 hexadecimal
+// digits (colons between bytes are allowed). The certificate is then accepted without a
+// certificate authority, as a browser's serverCertificateHashes accepts it: for a server of
+// one's own, such as in development. A browser accepts only an ECDSA P-256 certificate valid for
+// at most 14 days this way. With NULL the certificate is verified as a site's is.
+//
+// A server that doesn't answer within 10 seconds is given up: the session is CLOSED with -1.
+//
+// Returns 0 (logged) if `url` isn't an https URL, if `certificate_hash` isn't a SHA-256 in
+// hexadecimal, or if there isn't room for another session.
+def wgf_webtransport_create(url : string; certificate_hash : string) : uint /*wgf_webtransport_t*/
+
+// Closes the session and destroys it. Returns false for a handle that isn't one.
+def wgf_webtransport_destroy(session : uint /*wgf_webtransport_t*/) : bool
+def wgf_webtransport_get_status(session : uint /*wgf_webtransport_t*/) : int /*wgf_webtransport_status_t*/
+
+// Returns why a CLOSED session closed: the code the other end closed it with (0 unless it gave
+// one). -1 is a session that couldn't be made, or was lost. Returns 0 until it is CLOSED.
+def wgf_webtransport_get_close_code(session : uint /*wgf_webtransport_t*/) : int
+
+// Returns the reason with that code: the other end's, or the system's for -1. It may be "".
+def wgf_webtransport_get_close_reason(session : uint /*wgf_webtransport_t*/) : string
+
+// Sends a datagram. It is copied before the call returns, and may be lost.
+//
+// Returns false if the session isn't OPEN, if `data` is NULL with a size, or if `size` is past
+// get_max_datagram_size.
+def wgf_webtransport_send_datagram(session : uint /*wgf_webtransport_t*/; data : uint8 const?; size : int) : bool
+
+// Returns the largest datagram the session sends, in bytes, which the network's path sets
+// (usually about 1,200). Returns 0 until it is OPEN.
+def wgf_webtransport_get_max_datagram_size(session : uint /*wgf_webtransport_t*/) : int
+
+// Sends a message: reliable, and in order with the others. It is copied before the call returns.
+//
+// Returns false if the session isn't OPEN, if `data` is NULL with a size, or if `size` is past
+// 16 MB.
+def wgf_webtransport_send_message(session : uint /*wgf_webtransport_t*/; data : uint8 const?; size : int) : bool
+
+// Returns how many datagrams, or messages, wait to be popped. They wait past the session's
+// close.
+def wgf_webtransport_get_datagram_count(session : uint /*wgf_webtransport_t*/) : int
+def wgf_webtransport_get_message_count(session : uint /*wgf_webtransport_t*/) : int
+
+// Pops the next datagram, or message, which get_data and get_data_size then read, until the next
+// pop of either or the session's destroy.
+//
+// Returns false when there isn't one: the getters then read none.
+def wgf_webtransport_pop_datagram(session : uint /*wgf_webtransport_t*/) : bool
+def wgf_webtransport_pop_message(session : uint /*wgf_webtransport_t*/) : bool
+
+// Returns the datagram or message popped, and its size. Its bytes end in a NUL, so a text message
+// reads as text. Returns NULL and 0 for none. A message past 16 MB closes the session.
+def wgf_webtransport_get_data(session : uint /*wgf_webtransport_t*/) : uint8 const?
+def wgf_webtransport_get_data_size(session : uint /*wgf_webtransport_t*/) : int
+
+// A session is an object: a handle of kind "net.webtransport".
+// wgf_webtransport_t: uint
+
+// wgf_webtransport_status_t: int constants
+WGF_WEBTRANSPORT_STATUS_NONE = 0
+WGF_WEBTRANSPORT_STATUS_CONNECTING = 1
+WGF_WEBTRANSPORT_STATUS_OPEN = 2
+WGF_WEBTRANSPORT_STATUS_CLOSED = 3
 ```
 
 ## wgf_debug.h
@@ -12745,4 +12848,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API f0efa489c1b7e81d): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 59c5260c22b88980): edit the generator, not this. -->
