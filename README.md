@@ -46,6 +46,8 @@ wgf_daslang_app(my_app SCRIPTS scripts)       # ASSETS assets: copied beside eac
 
 Each build also copies libwgf's `THIRD_PARTY_NOTICES.md` beside its executables, as
 `libwgf-THIRD_PARTY_NOTICES.md`: it credits what libwgf vendors, and an application ships it.
+Natively, an executable that makes a WebTransport session also has MsQuic (`libmsquic.so`, `msquic.dll` on
+Windows) copied beside it from the libwgf's variant, which a player's machine doesn't have: ship it too.
 
 - **Natively** (`cmake -B build -DDASLANG_DIR=<daslang>`, with `WGF_HOME` set):
   `my_app`, the dev host, compiles the scripts at start and reloads them as they change, with each

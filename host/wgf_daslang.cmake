@@ -97,6 +97,20 @@ function(wgf_daslang_notices name)
     add_custom_target(${name}_notices ALL ${copies} COMMENT "${name}: libwgf's notices" VERBATIM)
 endfunction()
 
+# MsQuic beside native <target> at each build, if it makes a WebTransport session (libwgf's
+# wgf_msquic.cmake decides, and removes a copy one no longer requires), as wgf_app does for a C application
+function(wgf_daslang_msquic target)
+    if(WIN32)
+        set(msquic "${wgf_lib}/msquic.dll")
+    else()
+        set(msquic "${wgf_lib}/libmsquic.so")
+    endif()
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" "-DWGF_MSQUIC_APP=$<TARGET_FILE:${target}>" "-DWGF_MSQUIC_LIBRARY=${msquic}"
+            -P "${wgf_home}/cmake/wgf_msquic.cmake"
+        VERBATIM)
+endfunction()
+
 # the settings every target shares, which must match how the daslang tree was built
 function(wgf_daslang_settings target)
     set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
@@ -142,6 +156,7 @@ function(wgf_daslang_with_compiler target)
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/liblibDaScriptDyn.so"
             "${DASLANG_DIR}/lib/liblibDaScriptDyn_runtime.so")
         set_target_properties(${target} PROPERTIES BUILD_RPATH "${DASLANG_DIR}/lib")
+        wgf_daslang_msquic(${target})
     endif()
 endfunction()
 
@@ -174,6 +189,7 @@ function(wgf_daslang_release name target runtime dir)
         target_link_libraries(${target} PRIVATE "${DASLANG_DIR}/lib/${runtime}")
         add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_STRIP} "$<TARGET_FILE:${target}>"
             COMMENT "${name}: strip the release" VERBATIM)
+        wgf_daslang_msquic(${target})
     endif()
 endfunction()
 
