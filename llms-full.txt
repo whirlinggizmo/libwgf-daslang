@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API f381bbbe034ee46b.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API c5e0a8d911d4b4fe.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -432,6 +432,7 @@ model      a glTF file, path="path" (its nodes created under it once it loads; i
            without a mesh, and a custom material
 camera2d   zoom=z (wgf_camera2d.h): a 2D layer's camera, the layer naming it (camera=@<name>)
 clip2d     size=w,h (wgf_clip2d.h): what is under it clipped to its rectangle (a panel, a scrolling list)
+           (in an application that has enabled clips, wgf_app_enable_clips)
 camera3d   fov=radians  clip=near,far  orthographic=true|false  ortho_height=h (wgf_camera3d.h)
 light      type=directional|point|spot (directional without it; what it is created as)
            color=#..  intensity=i  range=r  cone=inner,outer (a spot's, radians)
@@ -530,7 +531,7 @@ actor track/ground
 end
 ```
 
-`body3d` and `vehicle` are physics' (`wgf_body3d.h`, `wgf_vehicle.h`), and `body2d` and `joint2d` 2D physics' (`wgf_body2d.h`, `wgf_joint2d.h`): each refused until the application has enabled its physics (`wgf_app_enable_physics3d`, `wgf_app_enable_physics2d`; a vehicle also `wgf_app_enable_vehicles`, a body of `type=character` `wgf_app_enable_characters`), and the first one starts it. An `emitter2d` or `emitter3d` likewise requires `wgf_app_enable_emitters`, and a `model path=` `wgf_app_enable_gltf`: each optional part is off until its enable (`wgf_app.h`), and a line that asks for one before then is skipped, with one error naming the call. A convex or mesh body is read from the models at and under its actor, each one's transform, scale included: a glTF file's nodes each their own triangles, and the body created once the files have loaded.
+`body3d` and `vehicle` are physics' (`wgf_body3d.h`, `wgf_vehicle.h`), and `body2d` and `joint2d` 2D physics' (`wgf_body2d.h`, `wgf_joint2d.h`): each refused until the application has enabled its physics (`wgf_app_enable_physics3d`, `wgf_app_enable_physics2d`; a vehicle also `wgf_app_enable_vehicles`, a body of `type=character` `wgf_app_enable_characters`), and the first one starts it. An `emitter2d` or `emitter3d` likewise requires `wgf_app_enable_emitters`, a `clip2d` `wgf_app_enable_clips`, and a `model path=` `wgf_app_enable_gltf`: each optional part is off until its enable (`wgf_app.h`), and a line that asks for one before then is skipped, with one error naming the call. A convex or mesh body is read from the models at and under its actor, each one's transform, scale included: a glTF file's nodes each their own triangles, and the body created once the files have loaded.
 
 For example, a ship with its flame, a rock prefab and a smaller one from it, and a ship placed:
 
@@ -705,6 +706,7 @@ def wgf_app_is_autopilot_enabled() : bool
 // - bitmap_fonts: a font from a .fnt or an image of glyphs (wgf_font_create). Without it such a
 //   font FAILED.
 // - characters: a body of type WGF_BODY3D_TYPE_CHARACTER (wgf_body3d.h), about 42 KB.
+// - clips: 2D clips (wgf_clip2d.h), and a scene file's `clip2d` lines.
 // - emitters: particles (wgf_emitter2d.h, wgf_emitter3d.h), and a scene file's emitter lines.
 // - environments: wgf_environment_create, and a scene file's `environment=` and `background=`.
 // - gltf: a mesh from a glTF file (wgf_mesh_create), and a scene file's `model path=`.
@@ -731,6 +733,8 @@ def wgf_app_enable_bitmap_fonts() : bool
 def wgf_app_is_bitmap_fonts_enabled() : bool
 def wgf_app_enable_characters() : bool
 def wgf_app_is_characters_enabled() : bool
+def wgf_app_enable_clips() : bool
+def wgf_app_is_clips_enabled() : bool
 def wgf_app_enable_emitters() : bool
 def wgf_app_is_emitters_enabled() : bool
 def wgf_app_enable_environments() : bool
@@ -2341,7 +2345,8 @@ panel's inside or a scrolling list (move a child under it to scroll).
 ```das
 // Creates a clip of no size: everything under it is clipped away until it has one.
 //
-// Returns 0 if there isn't room for another actor.
+// Returns 0 if clips aren't enabled (wgf_app_enable_clips), or if there isn't room for another
+// actor.
 def wgf_clip2d_create() : uint /*wgf_actor_t*/
 
 // Sets or gets its rectangle's size, in its own units. A size below 0 is 0.
@@ -13092,4 +13097,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API f381bbbe034ee46b): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API c5e0a8d911d4b4fe): edit the generator, not this. -->
