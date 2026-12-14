@@ -14,6 +14,9 @@
              on its dev host and its release: every expectation must hold
   ports      the ports of libwgf's examples for its index's worked lines (PORTS), each checked
              as hello is
+  net        test/net, a client of libwgf's test server (bin/linux-x64/wgf-echo, started on a free
+             port with its test certificate): its dev host and its release each echo a WebSocket's
+             text and a WebTransport session's message and datagram, and end both with "close"
 Each app's build must also put libwgf's notices beside its executables (libwgf-THIRD_PARTY_NOTICES.md).
 
 --daslang defaults to $DASLANG_DIR, and --wgf, a libwgf (unpacked, or a libwgf checkout's dist/), to
@@ -31,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build' / 'check'
-STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids', 'ports')
+STEPS = ('generated', 'binding', 'hello', 'template', 'asteroids', 'ports', 'net')
 # libwgf's examples ported for the worked lines of llms.txt: (the folder in examples/, its target)
 PORTS = (('ui-pinned', 'ui_pinned'), ('gfx-model', 'gfx_model'), ('ecs-scene-from-file', 'ecs_scene_from_file'),
          ('ecs-scenes', 'ecs_scenes'))
@@ -148,6 +151,49 @@ def step_ports(das, wgf):
     return passed
 
 
+def echo_server(wgf):
+    """libwgf's wgf-echo started on a free port with its test certificate, until its standard input
+    closes: (the process, its WebSocket URL, its WebTransport URL, its certificate's SHA-256), or
+    (None, why)."""
+    program = wgf / 'bin' / 'linux-x64' / 'wgf-echo'
+    if not program.exists():
+        return None, f'{program}: missing'
+    env = {k: v for k, v in os.environ.items() if k not in ('WGF_ECHO_CERT', 'WGF_ECHO_KEY')}
+    process = subprocess.Popen([str(program), '--stdin'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, env=env)
+    lines = [process.stdout.readline().strip(), process.stdout.readline().strip()]
+    addresses = lines[0].split()
+    found = re.fullmatch(r'wgf-echo: certificate .*, SHA-256 ([0-9A-Fa-f:]+)', lines[1])
+    if len(addresses) != 3 or addresses[0] != 'wgf-echo:' or addresses[2] == 'none' or found is None:
+        process.kill()
+        return None, "wgf-echo didn't serve WebSocket and WebTransport:\n" + '\n'.join(lines)
+    return (process, addresses[1], addresses[2], found.group(1)), ''
+
+
+def step_net(das, wgf):
+    folder = build('net', ROOT / 'test' / 'net', das, wgf)
+    if folder is None:
+        return False
+    server, why = echo_server(wgf)
+    if server is None:
+        return show('net (wgf-echo)', False, why)
+    process, ws, wt, sha = server
+    passed = True
+    try:
+        for exe, dev in (('net_check', True), ('net_check_release', False)):
+            ran = run([folder / exe, f'--ws={ws}', f'--wt={wt}', f'--hash={sha}'], cwd=folder, timeout=120)
+            ok = (ran.returncode == 0 and 'net check: PASS' in ran.stdout and 'exception' not in ran.stdout
+                  and (not dev or all_aot(ran.stdout)))
+            passed = show(f'net ({exe})', ok, ran.stdout) and passed
+    finally:
+        process.stdin.close()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+    return passed
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--daslang', default=os.environ.get('DASLANG_DIR'), help='a built daslang tree')
@@ -169,7 +215,7 @@ def main():
     if not sys.platform.startswith('linux'):
         ap.error('Linux only for now')
     steps = {'generated': step_generated, 'binding': step_binding, 'hello': step_hello, 'template': step_template,
-             'asteroids': step_asteroids, 'ports': step_ports}
+             'asteroids': step_asteroids, 'ports': step_ports, 'net': step_net}
     passed = True
     for name in args.only or STEPS:
         passed = steps[name](das, wgf) and passed
