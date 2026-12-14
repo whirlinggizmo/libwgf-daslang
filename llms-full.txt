@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API b2072806843e3d19.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API f381bbbe034ee46b.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -64,6 +64,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 ## Draw in 2D: sprites, shapes, text, tile maps, particles
 
 - `wgf_camera2d.h`: A 2D camera: an actor whose position is the point a 2D layer shows at the frame's center.
+- `wgf_clip2d.h`: A 2D clip: an actor on a 2D layer that clips everything under it to a rectangle, such as a panel's inside or a scrolling list (move a child under it to scroll).
 - `wgf_color.h`: A color: 8-bit RGBA packed as 0xRRGGBBAA. Constants: `WGF_COLOR_STOCK_*`, `WGF_COLOR_*`.
 - `wgf_draw.h`: Immediate mode 2D drawing: each call draws once, in the frame it is made in, and doesn't retain anything. Constants: `WGF_DRAW_FILL_*`.
 - `wgf_emitter2d.h`: A 2D particle emitter: an actor that owns many particles, on a 2D layer.
@@ -430,6 +431,7 @@ model      a glTF file, path="path" (its nodes created under it once it loads; i
            a glTF file's root (which doesn't draw: set them in a node's block), a model
            without a mesh, and a custom material
 camera2d   zoom=z (wgf_camera2d.h): a 2D layer's camera, the layer naming it (camera=@<name>)
+clip2d     size=w,h (wgf_clip2d.h): what is under it clipped to its rectangle (a panel, a scrolling list)
 camera3d   fov=radians  clip=near,far  orthographic=true|false  ortho_height=h (wgf_camera3d.h)
 light      type=directional|point|spot (directional without it; what it is created as)
            color=#..  intensity=i  range=r  cone=inner,outer (a spot's, radians)
@@ -1792,6 +1794,7 @@ WGF_ACTOR_KIND_SHAPE3D = 12
 WGF_ACTOR_KIND_EMITTER3D = 13
 WGF_ACTOR_KIND_SPRITE_BATCH = 14
 WGF_ACTOR_KIND_TILEMAP_LAYER = 15
+WGF_ACTOR_KIND_CLIP2D = 16
 
 // What wgf_actor_destroy does with the actor's children.
 // wgf_actor_destroy_t: int constants
@@ -2317,6 +2320,37 @@ def wgf_camera2d_set_zoom(camera : uint /*wgf_actor_t*/; zoom : float) : bool
 def wgf_camera2d_get_zoom(camera : uint /*wgf_actor_t*/) : float
 ```
 
+## wgf_clip2d.h
+
+In "Draw in 2D: sprites, shapes, text, tile maps, particles".
+
+A 2D clip: an actor on a 2D layer that clips everything under it to a rectangle, such as a
+panel's inside or a scrolling list (move a child under it to scroll).
+
+- Its rectangle is `width` by `height` from its origin, right and down, in its own units, so it
+  moves, turns, scales, and nests with the tree.
+- A clip inside a clip clips to both, and to a clip pushed around the layer's draw
+  (wgf_render_push_clip).
+- Picks respect it: a point outside its rectangle picks nothing under it (wgf_layer2d_pick).
+- It is a scissor: a turned clip, by its own rotation or a camera's, clips drawing to the box
+  around its rectangle, while picks use the rectangle itself.
+- It doesn't draw anything itself, and clips whether or not it is visible; a disabled clip hides
+  what is under it, as any actor does.
+- A width or height of 0 clips everything under it away. On a 3D layer it clips nothing.
+
+```das
+// Creates a clip of no size: everything under it is clipped away until it has one.
+//
+// Returns 0 if there isn't room for another actor.
+def wgf_clip2d_create() : uint /*wgf_actor_t*/
+
+// Sets or gets its rectangle's size, in its own units. A size below 0 is 0.
+//
+// set_size returns false for an actor that isn't a clip; get_size returns 0, 0 for one.
+def wgf_clip2d_set_size(clip : uint /*wgf_actor_t*/; width : float; height : float) : bool
+def wgf_clip2d_get_size(clip : uint /*wgf_actor_t*/) : float2
+```
+
 ## wgf_color.h
 
 In "Draw in 2D: sprites, shapes, text, tile maps, particles".
@@ -2471,6 +2505,16 @@ def wgf_draw_rectangle_lines(x : float; y : float; width : float; height : float
 // - A `segments` of 0 or less uses enough for the corner's size on screen, as a circle does.
 def wgf_draw_rectangle_rounded(x : float; y : float; width : float; height : float; radius : float; segments : int; color : uint /*wgf_color_t*/)
 def wgf_draw_rectangle_rounded_lines(x : float; y : float; width : float; height : float; radius : float; segments : int; thickness : float; color : uint /*wgf_color_t*/)
+
+// Draws a border just inside the rectangle, as CSS draws one: each side its own width, each outer
+// corner its own radius, such as a frame around a panel or a tab rounded on top alone.
+//
+// - Each outer radius is clamped to half the rectangle's shorter side; 0 or less is square.
+// - Each inner corner is rounded by its outer radius less the wider of the two sides meeting there,
+//   square where that is 0 or less.
+// - A width below 0 counts as 0. Sides wider than the rectangle fill it.
+// - Nothing is drawn for a rectangle with no area, or with every side 0.
+def wgf_draw_border(x : float; y : float; width : float; height : float; left : float; top : float; right : float; bottom : float; radius_top_left : float; radius_top_right : float; radius_bottom_right : float; radius_bottom_left : float; color : uint /*wgf_color_t*/)
 def wgf_draw_line(x0 : float; y0 : float; x1 : float; y1 : float; thickness : float; color : uint /*wgf_color_t*/)
 
 // Draws a circle, filled or outlined, with enough segments for its size on screen.
@@ -13048,4 +13092,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API b2072806843e3d19): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API f381bbbe034ee46b): edit the generator, not this. -->
