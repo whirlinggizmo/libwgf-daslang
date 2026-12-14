@@ -51,6 +51,7 @@ SKIPPED = {
     'wgf_app_start': 'the host runs the loop: wgf_app_start accepts C callbacks, as wgf_app_run does',
     'wgf_app_step': 'it steps a run that wgf_app_start started, which a script doesn\'t',
     'wgf_app_stop': 'it ends a run that wgf_app_start started, which a script doesn\'t',
+    'wgf_net_update': 'it advances the network outside libwgf\'s frame, and a script runs inside it',
 }
 
 # Types the module doesn't bind, and why: a call that accepts or returns one is skipped, listed in the README.
