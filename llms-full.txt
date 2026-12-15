@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 5ff8dc41267cf955.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 58d6feb9efccfbf7.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -80,6 +80,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 
 ## Draw in 3D: models, materials, lights, shadows
 
+- `wgf_blend_space.h`: Blend spaces: a model's animations blended by where a position is among them, as Godot's 2D blend space.
 - `wgf_camera3d.h`: A 3D camera: an actor the world is seen from (see wgf_draw_begin_3d).
 - `wgf_cubemap.h`: A cubemap: six square images on the GPU, one for each direction (+X, -X, +Y, -Y, +Z, -Z). Constants: `WGF_CUBEMAP_LAYOUT_*`.
 - `wgf_emitter3d.h`: A 3D particle emitter: an actor that owns many particles, on a 3D layer.
@@ -4511,6 +4512,68 @@ def wgf_tilemap_layer_paint_terrain(layer : uint /*wgf_actor_t*/; column : int; 
 def wgf_tilemap_layer_get_object_actor(layer : uint /*wgf_actor_t*/; object : int) : uint /*wgf_actor_t*/
 ```
 
+## wgf_blend_space.h
+
+In "Draw in 3D: models, materials, lights, shadows".
+
+Blend spaces: a model's animations blended by where a position is among them, as Godot's 2D
+blend space. A character's runs forward, back, left, and right are placed around its idle, and
+blended by the way it moves relative to the way it faces.
+
+A model plays one on its base, under its layers (wgf_model_play_blend_space), and sets the
+position (wgf_model_set_blend_position):
+
+    wgf_blend_space_t running = wgf_blend_space_create();
+    wgf_blend_space_add(running, "Idle", 0, 0);
+    wgf_blend_space_add(running, "Run", 0, 1);
+    wgf_blend_space_add(running, "Run_Back", 0, -1);
+    wgf_blend_space_add(running, "Run_Left", -1, 0);
+    wgf_blend_space_add(running, "Run_Right", 1, 0);
+    wgf_model_play_blend_space(hero, running, 0.2f);
+    wgf_model_set_blend_position(hero, right * speed, ahead * speed);
+
+- It names its animations, not a file's numbers, so one space serves every model whose file
+  has clips of those names, and a horde shares it.
+- Its points are joined into triangles (Delaunay's). A position is blended from the three
+  animations at the corners of the triangle it is in, each weighted by how near the position
+  is to it. A position outside the points is moved to the nearest place on their outline.
+- Points that all lie on one line blend the two either side of the position. A single point
+  plays its animation alone.
+- Its animations play in step: each at the same fraction of its own length, so two runs'
+  footfalls stay together. The blend's length is their lengths averaged by their weights.
+- An animation may be placed at several points. A model's file without an animation it
+  names leaves that point out.
+
+A blend space is a resource (wgf_resource.h), READY as it is created, and released with
+wgf_resource_release. A model playing one retains a reference to it.
+
+```das
+// Creates a blend space without any point. Returns 0 when there isn't room for another.
+def wgf_blend_space_create() : uint /*wgf_blend_space_t*/
+
+// Places `animation`, a clip's name, at the point (`x`, `y`). Adding changes what each model
+// playing the space blends, from its next frame.
+//
+// Returns false if:
+// - `space` isn't a blend space.
+// - `animation` is NULL or "", or longer than 63 bytes.
+// - `x` or `y` isn't finite.
+// - The space has 32 points already.
+def wgf_blend_space_add(space : uint /*wgf_blend_space_t*/; animation : string; x : float; y : float) : bool
+
+// Returns how many points the space has; 0 for a handle that isn't a blend space.
+def wgf_blend_space_get_count(space : uint /*wgf_blend_space_t*/) : int
+
+// Returns the `index`th point's animation, a clip's name, and its place, in the order they were
+// added; "" and (0, 0) outside them.
+def wgf_blend_space_get_animation(space : uint /*wgf_blend_space_t*/; index : int) : string
+def wgf_blend_space_get_point(space : uint /*wgf_blend_space_t*/; index : int) : float2
+
+// A blend space: animations placed at points of a plane, blended by a position on it. A resource
+// handle of kind "gfx.blend_space".
+// wgf_blend_space_t: uint
+```
+
 ## wgf_camera3d.h
 
 In "Draw in 3D: models, materials, lights, shadows".
@@ -5596,6 +5659,25 @@ def wgf_mesh_get_material(mesh : uint /*wgf_mesh_t*/; slot : int) : uint /*wgf_m
 // Returns 0, 0, 0 for both while the mesh isn't READY, or if `mesh` isn't a mesh.
 def wgf_mesh_get_bounds_min(mesh : uint /*wgf_mesh_t*/) : float3
 def wgf_mesh_get_bounds_max(mesh : uint /*wgf_mesh_t*/) : float3
+
+// Sets or gets an event at a time in one of a file's animations: a footstep, the moment an attack
+// hits. The game numbers its events.
+//
+// - `animation` is the clip's number in the file (wgf_model_find_animation), and `time` is in
+//   seconds from its start.
+// - `event` (above 0) is passed each time a model playing the clip passes `time`
+//   (wgf_model_pop_animation_events). An `event` of 0 removes the event at `time`.
+// - The events are the file's, so each model playing its clips, or obtaining them from it
+//   (wgf_model_set_animations), passes them.
+// - They are stored by the clip's name, so a file loaded again (wgf_asset_reload) keeps them on the
+//   clip of that name.
+//
+// get returns the event at exactly `time`, or 0.
+//
+// set returns false if `mesh` isn't READY, if `animation` isn't one of its clips or is a clip without
+// a name, if `time` is outside the clip's length, or if `event` is below 0.
+def wgf_mesh_set_animation_event(mesh : uint /*wgf_mesh_t*/; animation : int; time : float; event : int) : bool
+def wgf_mesh_get_animation_event(mesh : uint /*wgf_mesh_t*/; animation : int; time : float) : int
 ```
 
 ## wgf_model.h
@@ -5830,6 +5912,44 @@ def wgf_model_find_node(model : uint /*wgf_actor_t*/; name : string) : uint /*wg
 // set_animations returns false if `model` isn't a file's root, or if `clips` isn't a mesh.
 def wgf_model_set_animations(model : uint /*wgf_actor_t*/; clips : uint /*wgf_mesh_t*/) : bool
 def wgf_model_get_animations(model : uint /*wgf_actor_t*/) : uint /*wgf_mesh_t*/
+
+// Plays a blend space on the model's base (wgf_blend_space.h): its clips blended by a position,
+// under the model's layers, as play_animation plays one clip.
+//
+// - The blend fades in over `fade` seconds from the pose that shows now. Playing a clip
+//   (play_animation) fades back from it the same way.
+// - The model retains a reference to the space until it plays something else.
+// - set_blend_position places the blend: each frame, as the character turns or speeds up. It
+//   starts at (0, 0).
+// - Its clips play in step, the blend moving through its length (its clips' lengths averaged by
+//   their weights) at the model's speed. Pause, resume, stop, loop, and state work as they do for
+//   a clip. The time (set_animation_time, get_animation_time) is the blend's, in seconds of that
+//   length.
+// - get_animation returns the clip weighed most now.
+// - sync_animation copies the space, its position, and its phase, so a modular character's parts
+//   blend as one.
+//
+// play_blend_space returns false if the model isn't a file's root, if its file FAILED, if `space`
+// isn't a blend space, or if `fade` isn't finite.
+def wgf_model_play_blend_space(model : uint /*wgf_actor_t*/; space : uint /*wgf_blend_space_t*/; fade : float) : bool
+def wgf_model_get_blend_space(model : uint /*wgf_actor_t*/) : uint /*wgf_blend_space_t*/
+def wgf_model_set_blend_position(model : uint /*wgf_actor_t*/; x : float; y : float) : bool
+def wgf_model_get_blend_position(model : uint /*wgf_actor_t*/) : float2
+
+// Pops the events the model's clips passed as they played (wgf_mesh_set_animation_event).
+//
+// - The events are written into `out`, oldest first, as many as fit in `count`. Popped events
+//   are removed; the rest wait for the next call. A model keeps 32 at most: past it, the newest
+//   are dropped.
+// - The base clip's events and each layer's are passed, in the order they were reached. A layer
+//   fading out doesn't pass its events.
+// - In a blend space, the events of the clip weighed most alone are passed, so two runs blended
+//   don't both pass a footstep.
+// - An event at a clip's start is passed as it starts to play, and each loop's events again.
+//   Setting the time (set_animation_time) doesn't pass the events it skips.
+//
+// Returns how many events it wrote, or 0 for a model that isn't a file's root.
+def wgf_model_pop_animation_events(model : uint /*wgf_actor_t*/; out : int?; count : int) : int
 
 // Returns the box around every model at and under `actor`: its least and greatest corner.
 //
@@ -13142,4 +13262,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 5ff8dc41267cf955): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 58d6feb9efccfbf7): edit the generator, not this. -->
