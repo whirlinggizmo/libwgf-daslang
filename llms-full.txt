@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 58d6feb9efccfbf7.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 82af13d5195d1a43.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -130,7 +130,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 ## Collisions and physics
 
 - `wgf_arcade2d.h`: The arcade body (WGF_COMPONENT_ARCADE2D): an arcade box that moves its actor each tick by its velocity and gravity.
-- `wgf_arcade3d.h`: The 3D arcade body (WGF_COMPONENT_ARCADE3D): an arcade box that moves its actor each tick by its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D.
+- `wgf_arcade3d.h`: The 3D arcade body (WGF_COMPONENT_ARCADE3D): an arcade box that moves its actor each tick by its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D. Constants: `WGF_ARCADE3D_SHAPE_*`.
 - `wgf_body2d.h`: A body (WGF_COMPONENT_BODY2D, wgf_component.h): an actor in the 2D physics world (wgf_physics2d.h), as a rigid shape, or a character (see wgf_body2d_is_grounded). Constants: `WGF_BODY2D_TYPE_*`, `WGF_BODY2D_SHAPE_*`, `WGF_BODY2D_POLYGON_MAX`, `WGF_BODY2D_POINTS_MAX`.
 - `wgf_body3d.h`: A body (WGF_COMPONENT_BODY3D, wgf_component.h): an actor in the physics world (wgf_physics3d.h), as a rigid shape. Constants: `WGF_BODY3D_TYPE_*`, `WGF_BODY3D_SHAPE_*`.
 - `wgf_collide2d.h`: 2D collision as plain math, without an actor or collider.
@@ -8505,6 +8505,45 @@ Every call returns false (or 0) for an actor without an arcade body.
 def wgf_arcade3d_set_size(actor : uint /*wgf_actor_t*/; width : float; height : float; depth : float) : bool
 def wgf_arcade3d_get_size(actor : uint /*wgf_actor_t*/) : float3
 
+// Sets the body to a capsule, `radius` around an upright line, `height` from its bottom to its top
+// (at least twice its radius), centered on the actor's position. Its radius is scaled by the
+// actor's x and z scale, the greater of them, and its height by the y scale. set_size sets it
+// back to a box.
+//
+// A capsule body walks a level as a character does, Godot's CharacterBody3D or Gyre's Body3d:
+// - It is stopped by mesh colliders (wgf_collider_set_mesh), box colliders, and the parent's grid
+//   of solid cells, each met as triangles, and it slides along them.
+// - Ground no steeper than its max slope holds it, and it walks up and down it without sliding.
+//   Anything steeper is a wall.
+// - It steps up onto a ledge no higher than its step height as it walks into it, and steps down
+//   off one as it walks on, staying grounded on stairs.
+// - It is carried by the box collider it stood on, as a box body is.
+//
+// Its move depends only on what is solid and its own place and velocity, not on other bodies,
+// which don't stop it.
+//
+// get_capsule returns its radius and height, or 0, 0 for a box. set_capsule returns false for a
+// radius not above 0, a height under twice it, or a number that isn't finite.
+def wgf_arcade3d_set_capsule(actor : uint /*wgf_actor_t*/; radius : float; height : float) : bool
+def wgf_arcade3d_get_capsule(actor : uint /*wgf_actor_t*/) : float2
+def wgf_arcade3d_get_shape(actor : uint /*wgf_actor_t*/) : int /*wgf_arcade3d_shape_t*/
+
+// Sets or gets the highest ledge a capsule body steps up onto, and down off, as it walks
+// (default: 0, none), in the parent's units. A box body doesn't step. Returns false for a height
+// below 0, or one that isn't finite.
+def wgf_arcade3d_set_step_height(actor : uint /*wgf_actor_t*/; height : float) : bool
+def wgf_arcade3d_get_step_height(actor : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the steepest ground a capsule body stands and walks on, in radians from level
+// (default: 45 degrees, about 0.785). Steeper ground is a wall. Returns false for an angle outside
+// 0 to a quarter turn, or one that isn't finite.
+def wgf_arcade3d_set_max_slope(actor : uint /*wgf_actor_t*/; radians : float) : bool
+def wgf_arcade3d_get_max_slope(actor : uint /*wgf_actor_t*/) : float
+
+// Returns the way the ground under a capsule body faces, a unit vector, as it stood at its last
+// tick: 0, 1, 0 on level ground. Returns 0, 0, 0 while it isn't grounded, and for a box body.
+def wgf_arcade3d_get_ground_normal(actor : uint /*wgf_actor_t*/) : float3
+
 // Sets or gets the velocity, in units a second, positive y up. The setter also returns false for
 // numbers that aren't finite.
 def wgf_arcade3d_set_velocity(actor : uint /*wgf_actor_t*/; x : float; y : float; z : float) : bool
@@ -8572,6 +8611,11 @@ def wgf_arcade3d_set_grid_from_heights(parent : uint /*wgf_actor_t*/; heights : 
 def wgf_arcade3d_clear_grid(parent : uint /*wgf_actor_t*/) : bool
 def wgf_arcade3d_get_grid_cell(parent : uint /*wgf_actor_t*/; column : int; row : int; level : int) : int
 def wgf_arcade3d_set_grid_cell(parent : uint /*wgf_actor_t*/; column : int; row : int; level : int; value : int) : bool
+
+// An arcade body's shape: a box (the default), or a capsule, which walks a mesh.
+// wgf_arcade3d_shape_t: int constants
+WGF_ARCADE3D_SHAPE_BOX = 0
+WGF_ARCADE3D_SHAPE_CAPSULE = 1
 ```
 
 ## wgf_body2d.h
@@ -8833,9 +8877,11 @@ def wgf_body3d_get_type(actor : uint /*wgf_actor_t*/) : int /*wgf_body3d_type_t*
 
 // Sets or gets the body's shape, centered on the actor (default: a box of 1 by 1 by 1).
 //
-// - `x`, `y`, `z` mean what the shape specifies (see wgf_body3d_shape_t). Each is at least 0.01.
-// - CONVEX and MESH don't accept a size. Their models' meshes are read when the body is created,
-//   and a model not yet loaded is left out.
+// - `x`, `y`, `z` mean what the shape specifies (see wgf_body3d_shape_t). One below 0.01 is
+//   raised to 0.01.
+// - CONVEX and MESH ignore `x`, `y`, and `z`: 0 may be passed. Their models' meshes are read when
+//   the body is created. While a model's file is still loading, the body isn't created; it is
+//   created at the first tick after every model under it has loaded.
 // - A mesh can only be static. On another type it is its convex hull.
 //
 // get_size returns `x`, `y`, `z` as set.
@@ -9238,6 +9284,20 @@ def wgf_collider_get_size(actor : uint /*wgf_actor_t*/) : float2
 def wgf_collider_set_box(actor : uint /*wgf_actor_t*/; width : float; height : float; depth : float) : bool
 def wgf_collider_get_box(actor : uint /*wgf_actor_t*/) : float3
 
+// Sets the collider to a mesh: the triangles of the models at and under its actor, such as a level
+// made of a kit's pieces. A 3D arcade body with a capsule (wgf_arcade3d_set_capsule) walks on it
+// and is stopped by it, and cast_ray and overlap_sphere meet it.
+//
+// - The triangles are placed in the parent's space where the models are when they are made, and
+//   don't move after: a mesh collider is static. Set it again after moving its actor.
+// - They are made again, once a tick at most, while a model's file is still loading, and when the
+//   models under it change (a file loaded again). A game doesn't wait for the files to load
+//   before setting it.
+// - It doesn't meet other colliders as a trigger, and a box arcade body isn't stopped by it.
+//
+// Returns false for an actor without a collider.
+def wgf_collider_set_mesh(actor : uint /*wgf_actor_t*/) : bool
+
 // Sets the shape to a convex polygon of `points`, about the actor's position.
 //
 // `points` contains x and y in turn: `count` floats, for 3 to WGF_COLLIDER_POLYGON_MAX points.
@@ -9375,6 +9435,7 @@ WGF_COLLIDER_SHAPE_RECTANGLE = 1
 WGF_COLLIDER_SHAPE_POLYGON = 2
 WGF_COLLIDER_SHAPE_SEGMENT = 3
 WGF_COLLIDER_SHAPE_BOX = 4
+WGF_COLLIDER_SHAPE_MESH = 5
 
 // constants
 WGF_COLLIDER_POLYGON_MAX
@@ -13262,4 +13323,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 58d6feb9efccfbf7): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 82af13d5195d1a43): edit the generator, not this. -->
