@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 82af13d5195d1a43.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 0772eba7423985a0.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -140,6 +140,10 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_physics2d.h`: Physics in 2D: rigid bodies on actors (wgf_body2d.h), on Box2D.
 - `wgf_physics3d.h`: Physics in 3D: rigid bodies on actors (wgf_body3d.h), and wheeled vehicles (wgf_vehicle.h).
 - `wgf_vehicle.h`: A wheeled vehicle (WGF_COMPONENT_VEHICLE, wgf_component.h), on an actor with a dynamic body (wgf_body3d.h). Constants: `WGF_VEHICLE_DRIVE_*`.
+
+## Finding a way: paths around walls, click to move
+
+- `wgf_navmesh.h`: Navmeshes: the floors, ramps, and stairs of a level that an agent may walk, and paths found on them, as a click-to-move hero or a monster chasing it requires.
 
 ## UI: menus, HUD, health bars, skinned widgets
 
@@ -9860,6 +9864,85 @@ WGF_VEHICLE_DRIVE_REAR = 1
 WGF_VEHICLE_DRIVE_ALL = 2
 ```
 
+## wgf_navmesh.h
+
+In "Finding a way: paths around walls, click to move".
+
+Navmeshes: the floors, ramps, and stairs of a level that an agent may walk, and paths found
+on them, as a click-to-move hero or a monster chasing it requires. A navmesh is built from the
+triangles of a level's models, and a path is found from one place to another around its walls:
+
+    wgf_navmesh_t nav = wgf_navmesh_create();
+    wgf_navmesh_set_agent(nav, 0.4f, 1.8f, 0.4f, 45);
+    wgf_navmesh_add_actor(nav, level);
+    ...
+    float corners[3 * 32];
+    int count = wgf_navmesh_find_path(nav, from.x, from.y, from.z, to.x, to.y, to.z, corners, 3 * 32);
+
+- The agent is a cylinder: its radius keeps it that far from walls, its height keeps it out
+  from under what is lower, and it climbs steps up to its step height and slopes up to its
+  max slope, in degrees.
+- It is built from every model at and under each actor added, wherever they are in the world,
+  as a mesh collider is (wgf_collider.h). It is built as their models load, and built again when
+  one of them is added, removed, or loaded again. Moving one after it is built doesn't build it
+  again: a level's walls stay put.
+- A path's corners are where it turns: walking straight from each to the next follows it. They
+  are places on the navmesh, in the world's coordinates.
+
+It is built during a frame, on the main thread, the frame after its models are in: a room takes a few
+milliseconds.
+
+A navmesh is a resource (wgf_resource.h), released with wgf_resource_release. Its status is
+READY while it doesn't have an actor and once it is built, PENDING while an actor's models are
+loading, and FAILED where the build fails (logged). An application that never adds an actor
+doesn't link what builds one.
+
+```das
+// Creates a navmesh without any actor, for an agent of radius 0.4, height 1.8, step height 0.4,
+// and max slope 45 degrees. Returns 0 when there isn't room for another.
+def wgf_navmesh_create() : uint /*wgf_navmesh_t*/
+
+// Sets the agent the navmesh is for: its `radius`, its `height`, the `step_height` it climbs, and
+// the `max_slope` it walks up, in degrees. A navmesh already built is built again.
+//
+// Returns false if:
+// - `nav` isn't a navmesh.
+// - `radius`, `height`, or `step_height` isn't finite, or `radius` or `height` isn't above 0, or
+//   `step_height` is below 0.
+// - `max_slope` isn't from 0 up to 90.
+def wgf_navmesh_set_agent(nav : uint /*wgf_navmesh_t*/; radius : float; height : float; step_height : float; max_slope : float) : bool
+
+// Returns the agent the navmesh is for: radius, height, step height, and max slope in x, y, z,
+// and w; (0, 0, 0, 0) for a handle that isn't a navmesh.
+def wgf_navmesh_get_agent(nav : uint /*wgf_navmesh_t*/) : float4
+
+// Adds the models at and under `actor` to what the navmesh is built from. The navmesh is PENDING
+// until their models are loaded, then built. An actor destroyed is left out at the next build.
+//
+// Returns false if:
+// - `nav` isn't a navmesh, or `actor` isn't an actor.
+// - The navmesh has 16 actors already. Adding one it has does nothing, and returns true.
+def wgf_navmesh_add_actor(nav : uint /*wgf_navmesh_t*/; actor : uint /*wgf_actor_t*/) : bool
+
+// Finds a path from (`from_x`, `from_y`, `from_z`) to (`to_x`, `to_y`, `to_z`), and writes its
+// corners into `points`, three floats each, as many as fit in `count` floats. The first corner is
+// the start, moved onto the navmesh, and the last is the end.
+//
+// Each end is moved to the nearest place on the navmesh within the agent's height above or below
+// it, and twice its radius across. An end that can't be reached (beyond a wall without a way
+// around, or off the navmesh) ends the path at the place nearest it that can be.
+//
+// Returns how many corners were written. Returns 0 if:
+// - `nav` isn't a navmesh, or isn't built.
+// - The start isn't near the navmesh.
+// - `points` is NULL, or `count` is below 3.
+def wgf_navmesh_find_path(nav : uint /*wgf_navmesh_t*/; from_x : float; from_y : float; from_z : float; to_x : float; to_y : float; to_z : float; points : float?; count : int) : int
+
+// A navmesh: where an agent of one size may walk in a level. A resource handle of kind
+// "nav.navmesh".
+// wgf_navmesh_t: uint
+```
+
 ## wgf_document.h
 
 In "UI: menus, HUD, health bars, skinned widgets".
@@ -13323,4 +13406,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 82af13d5195d1a43): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 0772eba7423985a0): edit the generator, not this. -->
