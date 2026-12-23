@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 00f649147a89bc5f.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 64e186c67744d8ec.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -3769,8 +3769,8 @@ def wgf_sprite_get_depth_offset(sprite : uint /*wgf_actor_t*/) : float
 // - set_sheet sets the sheet, and makes the sheet's texture the sprite's.
 // - play_clip plays the clip named `name` from its start, looping or once. If that clip is
 //   already playing, it goes on.
-// - The clip steps each frame by the frame's time times its speed. The speed defaults to 1,
-//   and 0 holds the clip still.
+// - The clip steps each frame by the frame's time times its time scale. The time scale
+//   defaults to 1, and 0 holds the clip still; one below 0 is taken as 0.
 //
 // The clip's state is one of these:
 // - PLAYING.
@@ -3792,8 +3792,8 @@ def wgf_sprite_get_clip_state(sprite : uint /*wgf_actor_t*/) : int /*wgf_play_st
 // first, -1 for none).
 def wgf_sprite_get_clip(sprite : uint /*wgf_actor_t*/) : string
 def wgf_sprite_get_clip_frame(sprite : uint /*wgf_actor_t*/) : int
-def wgf_sprite_set_clip_speed(sprite : uint /*wgf_actor_t*/; speed : float) : bool
-def wgf_sprite_get_clip_speed(sprite : uint /*wgf_actor_t*/) : float
+def wgf_sprite_set_clip_time_scale(sprite : uint /*wgf_actor_t*/; time_scale : float) : bool
+def wgf_sprite_get_clip_time_scale(sprite : uint /*wgf_actor_t*/) : float
 
 // Pops the events the sprite's clip raised as its frames came (wgf_sheet_set_clip_event).
 //
@@ -5838,7 +5838,8 @@ def wgf_model_get_shadow_shape(model : uint /*wgf_actor_t*/) : int /*wgf_shadow_
 //   count, name, find, duration  the file's animations: how many there are (0 until it is
 //                    READY), one's name ("" for none), the first one so named (-1 for
 //                    none), and its length in seconds (its last key's time; 0 for none)
-//   play             plays `animation` from its start (from its end with a negative speed),
+//   play             plays `animation` from its start (from its end with a negative time
+//                    scale),
 //                    PLAYING, from any state. It is posed at once. A `fade` > 0 crossfades
 //                    into it over that many seconds, from what shows now: the clip that was
 //                    playing, still moving, or the pose held (a crossfade's middle, or a
@@ -5861,8 +5862,9 @@ def wgf_model_get_shadow_shape(model : uint /*wgf_actor_t*/) : int /*wgf_shadow_
 //   state            COMPLETE when an animation that isn't looping has run to the end it
 //                    runs toward, and is held there. Also COMPLETE when its file FAILED
 //                    while it played
-//   speed            1 is normal (the default). Negative plays backwards. 0 holds, still
-//                    PLAYING. Returns false for a speed that isn't finite
+//   time_scale       how fast its time runs: 1 is normal (the default). Negative plays
+//                    backwards. 0 holds, still PLAYING. Returns false for a time scale
+//                    that isn't finite
 //   loop             wraps at the end (the default), or holds the last pose and becomes
 //                    COMPLETE
 //   time             where it is, in seconds from its start. set_time poses it there at
@@ -5872,7 +5874,7 @@ def wgf_model_get_shadow_shape(model : uint /*wgf_actor_t*/) : int /*wgf_shadow_
 // Each call returns false (or 0, -1, or "") for a model that isn't a file's root.
 //
 // Because the frame moves an animation on, an animation is for what is seen. For what a game
-// decides by (a hit frame, a replay), drive it by hand: set speed 0, and call set_time from
+// decides by (a hit frame, a replay), drive it by hand: set its time scale to 0, and call set_time from
 // the game's fixed tick.
 //
 // A custom material (wgf_material_create_custom) on a skinned part draws it posed too. Its
@@ -5888,8 +5890,8 @@ def wgf_model_pause_animation(model : uint /*wgf_actor_t*/) : bool
 def wgf_model_resume_animation(model : uint /*wgf_actor_t*/) : bool
 def wgf_model_stop_animation(model : uint /*wgf_actor_t*/) : bool
 def wgf_model_get_animation_state(model : uint /*wgf_actor_t*/) : int /*wgf_play_state_t*/
-def wgf_model_set_animation_speed(model : uint /*wgf_actor_t*/; speed : float) : bool
-def wgf_model_get_animation_speed(model : uint /*wgf_actor_t*/) : float
+def wgf_model_set_animation_time_scale(model : uint /*wgf_actor_t*/; time_scale : float) : bool
+def wgf_model_get_animation_time_scale(model : uint /*wgf_actor_t*/) : float
 def wgf_model_set_animation_loop(model : uint /*wgf_actor_t*/; loop : bool) : bool
 def wgf_model_is_animation_loop(model : uint /*wgf_actor_t*/) : bool
 def wgf_model_set_animation_time(model : uint /*wgf_actor_t*/; seconds : float) : bool
@@ -5899,10 +5901,14 @@ def wgf_model_stop_layer_animation(model : uint /*wgf_actor_t*/; index : int; fa
 def wgf_model_get_layer_animation(model : uint /*wgf_actor_t*/; index : int) : int
 def wgf_model_get_layer_state(model : uint /*wgf_actor_t*/; index : int) : int /*wgf_play_state_t*/
 def wgf_model_get_layer_weight(model : uint /*wgf_actor_t*/; index : int) : float
+def wgf_model_set_layer_time_scale(model : uint /*wgf_actor_t*/; index : int; time_scale : float) : bool
+def wgf_model_get_layer_time_scale(model : uint /*wgf_actor_t*/; index : int) : float
+def wgf_model_set_layer_time(model : uint /*wgf_actor_t*/; index : int; seconds : float) : bool
+def wgf_model_get_layer_time(model : uint /*wgf_actor_t*/; index : int) : float
 
 // Sets `model` playing as `from` plays now.
 //
-// It copies the animation, time, speed, loop, and state, and the layers (each layer's bone
+// It copies the animation, time, time scale, loop, and state, and the layers (each layer's bone
 // found again by name). A crossfade running in `from` ends at its clip.
 //
 // Use it for a part of a character put on while the others play, so it doesn't start its clip
@@ -5944,7 +5950,7 @@ def wgf_model_get_animations(model : uint /*wgf_actor_t*/) : uint /*wgf_mesh_t*/
 // - set_blend_position places the blend: each frame, as the character turns or speeds up. It
 //   starts at (0, 0).
 // - Its clips play in step, the blend moving through its length (its clips' lengths averaged by
-//   their weights) at the model's speed. Pause, resume, stop, loop, and state work as they do for
+//   their weights) at the model's time scale. Pause, resume, stop, loop, and state work as they do for
 //   a clip. The time (set_animation_time, get_animation_time) is the blend's, in seconds of that
 //   length.
 // - get_animation returns the clip weighed most now.
@@ -13454,4 +13460,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 00f649147a89bc5f): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 64e186c67744d8ec): edit the generator, not this. -->
