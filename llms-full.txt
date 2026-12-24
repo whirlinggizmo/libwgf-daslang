@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 64e186c67744d8ec.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 5721d42b7800479b.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -130,7 +130,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 ## Collisions and physics
 
 - `wgf_arcade2d.h`: The arcade body (WGF_COMPONENT_ARCADE2D): an arcade box that moves its actor each tick by its velocity and gravity.
-- `wgf_arcade3d.h`: The 3D arcade body (WGF_COMPONENT_ARCADE3D): an arcade box that moves its actor each tick by its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D. Constants: `WGF_ARCADE3D_SHAPE_*`.
+- `wgf_arcade3d.h`: The 3D arcade body (WGF_COMPONENT_ARCADE3D): a box or a capsule that moves its actor each tick by its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D. Constants: `WGF_ARCADE3D_SHAPE_*`.
 - `wgf_body2d.h`: A body (WGF_COMPONENT_BODY2D, wgf_component.h): an actor in the 2D physics world (wgf_physics2d.h), as a rigid shape, or a character (see wgf_body2d_is_grounded). Constants: `WGF_BODY2D_TYPE_*`, `WGF_BODY2D_SHAPE_*`, `WGF_BODY2D_POLYGON_MAX`, `WGF_BODY2D_POINTS_MAX`.
 - `wgf_body3d.h`: A body (WGF_COMPONENT_BODY3D, wgf_component.h): an actor in the physics world (wgf_physics3d.h), as a rigid shape. Constants: `WGF_BODY3D_TYPE_*`, `WGF_BODY3D_SHAPE_*`.
 - `wgf_collide2d.h`: 2D collision as plain math, without an actor or collider.
@@ -5300,6 +5300,13 @@ of the wrong kind (logged). A getter returns 0 in either case.
   occlusion_strength            float    1          0..1
   emissive                      vec3     0,0,0      linear rgb, may exceed 1
   emissive_texture              texture  none       sRGB rgb
+  tint_mask_texture             texture  none       how much of its model's mask tint each
+                                                    place takes (wgf_model_set_mask_tint)
+  tint_mask_channel             int      0          the mask's channel: 0 red, 1 green, 2 blue,
+                                                    3 alpha
+
+The tint mask can be a texture the material has already, by a channel it doesn't use: an opaque
+material's base color's alpha, or the red of a metallic-roughness texture without occlusion in it.
 
 Each texture <t> above (base_color_texture, and so on) also has these:
 
@@ -5373,11 +5380,12 @@ def wgf_material_is_double_sided(material : uint /*wgf_material_t*/) : bool
 //
 // - A built-in material's are base_color (vec4), metallic, roughness, normal_scale, and
 //   occlusion_strength (float), emissive (vec3), and its textures: base_color_texture,
-//   metallic_roughness_texture, normal_texture, occlusion_texture, and emissive_texture, each
-//   with <t>_texcoord (int), <t>_offset and <t>_scale (vec2), and <t>_rotation (float). The
-//   material's description, at the top of wgf_material.h, gives each one's default and meaning.
+//   metallic_roughness_texture, normal_texture, occlusion_texture, emissive_texture, and
+//   tint_mask_texture (its channel is tint_mask_channel, an int), each with <t>_texcoord (int),
+//   <t>_offset and <t>_scale (vec2), and <t>_rotation (float). The material's description, at
+//   the top of wgf_material.h, gives each one's default and meaning.
 // - A custom material's are its shader's.
-// - set_int refuses a texture coordinate set other than 0 or 1.
+// - set_int refuses a texture coordinate set other than 0 or 1, and a channel outside 0 to 3.
 // - set_color accepts an sRGB color for a vec3 or vec4 parameter and stores it as linear.
 //   Its alpha is stored unchanged. get_vec3 and get_vec4 read the linear values.
 // - get_color returns a vec3 or vec4 parameter as an sRGB color, as set_color accepts it. A
@@ -5702,6 +5710,49 @@ def wgf_mesh_get_bounds_max(mesh : uint /*wgf_mesh_t*/) : float3
 // a name, if `time` is outside the clip's length, or if `event` is below 0.
 def wgf_mesh_set_animation_event(mesh : uint /*wgf_mesh_t*/; animation : int; time : float; event : int) : bool
 def wgf_mesh_get_animation_event(mesh : uint /*wgf_mesh_t*/; animation : int; time : float) : int
+
+// Finds a file's animation by name (-1 for none), and returns its length in seconds (0 for none):
+// what wgf_model_find_animation and wgf_model_get_animation_duration return, without a model.
+def wgf_mesh_find_animation(mesh : uint /*wgf_mesh_t*/; name : string) : int
+def wgf_mesh_get_animation_duration(mesh : uint /*wgf_mesh_t*/; animation : int) : float
+
+// Sets or gets the node whose movement is the travel of a file's animations, by name: "root" in a
+// file whose clips step ahead. Until it is set, or set to "", it is the top joint of the file's
+// first skin, or in a file without a skin, the top node its animations move. A file loaded again
+// (wgf_asset_reload) keeps it.
+//
+// set returns false if `mesh` isn't a READY file, or it doesn't have a node named `node`. get
+// returns "" for a file without one.
+def wgf_mesh_set_root_node(mesh : uint /*wgf_mesh_t*/; node : string) : bool
+def wgf_mesh_get_root_node(mesh : uint /*wgf_mesh_t*/) : string
+
+// Returns the root motion of `animation` by `seconds` from its start: how far it carries the model
+// across its own space, and how far it turns it about up, in radians (-pi to pi, counterclockwise
+// seen from above).
+//
+// It is worked out from the clip's data alone. It doesn't depend on what a model plays, a blend, a
+// fade, or the frame rate, and it doesn't require a model: a server that doesn't draw anything and
+// a client predicting it work out the same movement.
+//
+// The game moves the actor itself. Each tick, move its body by the difference from the last tick's
+// motion, turned as the actor is and scaled as the model is, and play the clip with its root held
+// (wgf_model_set_root_motion_held), so it isn't moved twice:
+//
+//     wgf_vec3_t now = wgf_mesh_get_root_motion(clips, lunge, time);
+//     wgf_vec3_t step = wgf_vec3_sub(now, last);
+//
+// - `seconds` is clamped to the clip's length. A clip that loops travels its whole motion again
+//   each time through: add the motion at its end as it wraps.
+// - y is the root's change of height. A held root still plays its height, so move the body by x and
+//   z alone.
+// - In a clip that turns, the motion is the model's own, about its origin: moved by it and turned by
+//   the turn, with its root held, the model shows what the clip does.
+// - The nodes above the root are taken at rest.
+//
+// Both return 0 if `mesh` isn't a READY file, `animation` isn't one of its clips, or `seconds`
+// isn't finite.
+def wgf_mesh_get_root_motion(mesh : uint /*wgf_mesh_t*/; animation : int; seconds : float) : float3
+def wgf_mesh_get_root_turn(mesh : uint /*wgf_mesh_t*/; animation : int; seconds : float) : float
 ```
 
 ## wgf_model.h
@@ -5761,6 +5812,18 @@ def wgf_model_get_mesh(model : uint /*wgf_actor_t*/) : uint /*wgf_mesh_t*/
 // nodes' own, so one call tints the whole file: an enemy in red, or a hit's flash.
 def wgf_model_set_tint(model : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
 def wgf_model_get_tint(model : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets a color the model's materials are multiplied by where their tint_mask_texture says
+// (wgf_material.h; default: white): a skin's shade, a dye, a team's color.
+//
+// - The mask is the material's, and the color each model's own, so models that differ only by it
+//   still share one draw. A material without a mask doesn't show it.
+// - It is apart from the tint, which covers the whole model: a dyed one can be tinted blue as it
+//   freezes, flashed white by its instance value, and is as it was after.
+// - Its alpha doesn't do anything: the tint's makes a model see-through.
+// - Set on a glTF file's root, it multiplies its nodes' own, as the tint does.
+def wgf_model_set_mask_tint(model : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
+def wgf_model_get_mask_tint(model : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
 
 // Sets or gets the model's instance value: one number of its own that its shader reads
 // (default: 0). It is for what one model of many shows alone, such as a struck enemy's flash.
@@ -5942,6 +6005,17 @@ def wgf_model_find_node(model : uint /*wgf_actor_t*/; name : string) : uint /*wg
 // set_animations returns false if `model` isn't a file's root, or if `clips` isn't a mesh.
 def wgf_model_set_animations(model : uint /*wgf_actor_t*/; clips : uint /*wgf_mesh_t*/) : bool
 def wgf_model_get_animations(model : uint /*wgf_actor_t*/) : uint /*wgf_mesh_t*/
+
+// Sets or gets whether the model's animations play with their root held in place (default: no).
+//
+// Held, the root (wgf_mesh_set_root_node, of the file the clips come from) stays where each clip
+// has it at its start, across the ground and about up. Its height and its tilt still play. It
+// applies to every clip the model plays: its base, a blend space's, and its layers'. Use it with
+// wgf_mesh_get_root_motion, by which the game moves the actor itself, so one file serves both.
+//
+// set returns false for a model that isn't a file's root.
+def wgf_model_set_root_motion_held(model : uint /*wgf_actor_t*/; held : bool) : bool
+def wgf_model_is_root_motion_held(model : uint /*wgf_actor_t*/) : bool
 
 // Plays a blend space on the model's base (wgf_blend_space.h): its clips blended by a position,
 // under the model's layers, as play_animation plays one clip.
@@ -8106,6 +8180,10 @@ until the actor runs again. A runtime sets wgf_loop_set_tick_while_suspended, so
 actors that aren't suspendable tick while the game is suspended, and skips the game's own
 tick then (wgf_loop_is_suspended_now).
 
+Nor does a behavior whose actor is disabled in the tree (wgf_actor_is_enabled_in_tree is false),
+as every update passes it by. So a behavior can't enable its own actor again: something else
+does, such as what spawns it.
+
 A behavior is named by its actor and its id. The id is a number from 1 that the actor assigns
 it when it is added. The behavior retains it until it is removed, and the actor never assigns it
 to another of its behaviors.
@@ -8485,14 +8563,18 @@ def wgf_arcade2d_set_grid_cell(parent : uint /*wgf_actor_t*/; column : int; row 
 
 In "Collisions and physics".
 
-The 3D arcade body (WGF_COMPONENT_ARCADE3D): an arcade box that moves its actor each tick by
-its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D.
+The 3D arcade body (WGF_COMPONENT_ARCADE3D): a box or a capsule that moves its actor each tick
+by its velocity and gravity, the 2D arcade body's (wgf_arcade2d.h) in 3D.
 
 It slides along what is solid, and its velocity stops against it. It records what it touches:
 the ground under it, a wall on each side, and a ceiling. Use it for a jam game's player or
 enemy walking around a room, without a physics world. It works on a 3D layer, where y points
-up: positive gravity pulls down, and the ground is under it. It doesn't climb slopes or ramps,
-and it isn't stopped by meshes: those are the physics world's character's (wgf_body3d.h).
+up: positive gravity pulls down, and the ground is under it.
+
+It is one of two shapes:
+- A box (the default, wgf_arcade3d_set_size) is stopped by boxes and grids alone. It doesn't
+  climb slopes or ramps, and it isn't stopped by meshes. What follows describes it.
+- A capsule (wgf_arcade3d_set_capsule) walks a level's meshes too, up slopes, ramps, and steps.
 
 Its box is `size`, centered on the actor's position and scaled by the actor's scale. The
 box is never turned.
@@ -13462,4 +13544,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 64e186c67744d8ec): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 5721d42b7800479b): edit the generator, not this. -->
