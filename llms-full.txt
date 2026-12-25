@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API df9624030fc2bf98.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 29443cbf1899a81b.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -88,7 +88,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_light.h`: A light: an actor that lights the layer it is on (wgf_layer3d.h). Constants: `WGF_LIGHT_TYPE_*`, `WGF_LIGHT_SHADOW_FILTER_*`.
 - `wgf_material.h`: A material: how a surface is shaded, its base color, metallic, roughness, and textures read and set by name. Constants: `WGF_MATERIAL_SHADING_*`, `WGF_ALPHA_MODE_*`.
 - `wgf_mesh.h`: A mesh: a shape's triangles on the GPU, drawn by the models created from it (wgf_model.h).
-- `wgf_model.h`: A model: an actor that shows a mesh on a layer (wgf_layer3d.h), lit by the layer's lights. Constants: `WGF_SHADOW_SHAPE_*`, `WGF_MODEL_LAYERS`.
+- `wgf_model.h`: A model: an actor that shows a mesh on a layer (wgf_layer3d.h), lit by the layer's lights. Constants: `WGF_OUTLINE_*`, `WGF_SHADOW_SHAPE_*`, `WGF_MODEL_LAYERS`.
 - `wgf_shader.h`: A custom shader: a shader of your own that draws a material.
 - `wgf_shape3d.h`: A 3D shape: an actor that draws a simple shape on a 3D layer (wgf_layer3d.h), in one color, unlit. Constants: `WGF_SHAPE3D_KIND_*`.
 - `wgf_trail3d.h`: A 3D trail: the ribbon a moving edge leaves behind it, such as a sword's as it is swung.
@@ -5920,6 +5920,46 @@ def wgf_model_is_shadow_receiving(model : uint /*wgf_actor_t*/) : bool
 def wgf_model_set_max_shadows(model : uint /*wgf_actor_t*/; count : int) : bool
 def wgf_model_get_max_shadows(model : uint /*wgf_actor_t*/) : int
 
+// Sets or gets an outline around the model, in a color of its own, over what hides it (default:
+// WGF_OUTLINE_NONE).
+//
+// - The line is drawn outside the model, against its edge, and never over it. Where a wall hides half of
+//   a model, HIDDEN's line follows the hidden half and ends at the wall's edge.
+// - What hides it is what is opaque on its layer. Its own body doesn't, nor does another outlined model
+//   in front of it, and models that overlap have one line around them all. Where a shader leaves a hole
+//   in a wall, what is seen through it isn't hidden.
+// - A part hidden by little, a foot sunk in a floor, isn't: by less than a twentieth of the model's size.
+// - It is drawn after the layer's opaque models, under its see-through ones. A see-through model has one too.
+// - It is the model's mesh that is outlined, as its joints pose it: a custom shader that moves its vertices
+//   doesn't move its outline.
+// - The model is drawn twice more, without lights, and a third time with a fill: its vertices are what that
+//   costs.
+//
+// Set on a glTF file's root, the outline is the whole file's: the settings below too. A node given any of
+// them has its own, which begin as its root's.
+//
+// set_outline returns false for a value that isn't a wgf_outline_t. For an actor that isn't a model, each setter
+// here returns false, and each getter 0.
+def wgf_model_set_outline(model : uint /*wgf_actor_t*/; when : int /*wgf_outline_t*/) : bool
+def wgf_model_get_outline(model : uint /*wgf_actor_t*/) : int /*wgf_outline_t*/
+
+// Sets or gets the outline's color (default: white). Its alpha is how strong it is: 0 is no line.
+def wgf_model_set_outline_color(model : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
+def wgf_model_get_outline_color(model : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets the outline's width, in the screen's pixels (default: 2), the same at any distance. A screen
+// with a DPI scale has that many more in the line. 0 is no line.
+//
+// set_outline_width returns false for a width below 0, or one that isn't finite.
+def wgf_model_set_outline_width(model : uint /*wgf_actor_t*/; width : float) : bool
+def wgf_model_get_outline_width(model : uint /*wgf_actor_t*/) : float
+
+// Sets or gets a color drawn over the model inside its outline, where the outline shows (default:
+// transparent, nothing drawn). Its alpha is how much of the model it covers. With a width of 0 it is a flat
+// silhouette without a line.
+def wgf_model_set_outline_fill_color(model : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
+def wgf_model_get_outline_fill_color(model : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
 // Sets or gets what the model casts (default: MESH).
 //
 // A BLOB is a flat, round shadow with a soft edge at the model's feet (its origin's height),
@@ -6148,6 +6188,13 @@ def wgf_model_get_bounds_max(actor : uint /*wgf_actor_t*/) : float3
 // Returns false for a miss, a handle that isn't a model, a mesh that isn't READY, or a
 // direction of 0 or not finite.
 def wgf_model_pick_ray(model : uint /*wgf_actor_t*/; ox : float; oy : float; oz : float; dx : float; dy : float; dz : float; hit : float?; hit_count : int) : bool
+
+// When a model's outline shows (wgf_model_set_outline).
+// wgf_outline_t: int constants
+WGF_OUTLINE_NONE = 0
+WGF_OUTLINE_HIDDEN = 1
+WGF_OUTLINE_VISIBLE = 2
+WGF_OUTLINE_BOTH = 3
 
 // What a model casts into a light's shadow map.
 // wgf_shadow_shape_t: int constants
@@ -13859,4 +13906,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API df9624030fc2bf98): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 29443cbf1899a81b): edit the generator, not this. -->
