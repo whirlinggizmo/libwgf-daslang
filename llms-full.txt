@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 5144a2e6f8107a65.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API c20bcc0105be870a.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -91,6 +91,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_model.h`: A model: an actor that shows a mesh on a layer (wgf_layer3d.h), lit by the layer's lights. Constants: `WGF_SHADOW_SHAPE_*`, `WGF_MODEL_LAYERS`.
 - `wgf_shader.h`: A custom shader: a shader of your own that draws a material.
 - `wgf_shape3d.h`: A 3D shape: an actor that draws a simple shape on a 3D layer (wgf_layer3d.h), in one color, unlit. Constants: `WGF_SHAPE3D_KIND_*`.
+- `wgf_trail3d.h`: A 3D trail: the ribbon a moving edge leaves behind it, such as a sword's as it is swung.
 
 ## Move things over time: cameras that follow, tweens, curves
 
@@ -423,6 +424,9 @@ emitter2d  texture="path"  source_rect=x,y,w,h  frames=columns,rows,count,per_se
 emitter3d  as emitter2d, in 3D: spawn_box=hx,hy,hz | spawn_sphere=r,
            velocity=x,y,z[,spread[,variance]], gravity=x,y,z (wgf_emitter3d.h; created once a
            layer3d has been, as a model is)
+trail3d    edge_start=x,y,z  edge_end=x,y,z  emitting=true|false  life=seconds  color=#..,#..
+           alpha=add|blend (wgf_trail3d.h): the ribbon its edge leaves as it moves (in an
+           application that has enabled trails, wgf_app_enable_trails)
 model      a glTF file, path="path" (its nodes created under it once it loads; in an application
            with glTF, one that calls wgf_mesh_create, as a game's exports are), or a
            generated mesh (wgf_mesh.h), its create call's parameters in order:
@@ -724,6 +728,7 @@ def wgf_app_is_autopilot_enabled() : bool
 //   It starts as physics2d does. Characters and vehicles are enabled apart from it, and require it.
 // - shadows: a light that casts (wgf_light_set_shadow_casting), and a scene file's light's
 //   `shadows=true`. A light's other shadow settings are stored either way.
+// - trails: ribbon trails (wgf_trail3d.h), and a scene file's `trail3d` lines.
 // - vehicles: the vehicle component (wgf_vehicle.h), about 46 KB, and a scene file's `vehicle`
 //   lines.
 //
@@ -754,6 +759,8 @@ def wgf_app_enable_physics3d() : bool
 def wgf_app_is_physics3d_enabled() : bool
 def wgf_app_enable_shadows() : bool
 def wgf_app_is_shadows_enabled() : bool
+def wgf_app_enable_trails() : bool
+def wgf_app_is_trails_enabled() : bool
 def wgf_app_enable_vehicles() : bool
 def wgf_app_is_vehicles_enabled() : bool
 
@@ -1840,6 +1847,7 @@ WGF_ACTOR_KIND_EMITTER3D = 13
 WGF_ACTOR_KIND_SPRITE_BATCH = 14
 WGF_ACTOR_KIND_TILEMAP_LAYER = 15
 WGF_ACTOR_KIND_CLIP2D = 16
+WGF_ACTOR_KIND_TRAIL3D = 17
 
 // What wgf_actor_destroy does with the actor's children.
 // wgf_actor_destroy_t: int constants
@@ -5876,17 +5884,39 @@ def wgf_model_is_shadow_receiving(model : uint /*wgf_actor_t*/) : bool
 
 // Sets or gets what the model casts (default: MESH).
 //
-// A BLOB is a flat ellipse at the model's origin (a character's feet), as wide as the model's
-// box, drawn into the shadow map in place of its meshes; the model still receives shadows as
-// it is set to. A blob costs a few dozen vertices where a character's meshes cost thousands, so
-// a crowd's shadows cost little more than none. Set on a glTF file's root, the shape applies
-// to its whole tree, which casts one blob. Casting turned off (wgf_model_set_shadow_casting)
-// casts nothing, a blob neither.
+// A BLOB is a flat, round shadow with a soft edge at the model's feet (its origin's height),
+// drawn into the shadow map in place of its meshes; the model still receives shadows as it is
+// set to. It doesn't change as the model is animated. A blob costs a few dozen vertices where a
+// character's meshes cost thousands, so a crowd's shadows cost little more than none. Set on a
+// glTF file's root, the shape applies to its whole tree, which casts one blob. Casting turned off
+// (wgf_model_set_shadow_casting) casts nothing, a blob neither.
 //
 // set_shadow_shape returns false for a handle that isn't a model, or a shape that isn't a
 // wgf_shadow_shape_t (logged).
 def wgf_model_set_shadow_shape(model : uint /*wgf_actor_t*/; shape : int /*wgf_shadow_shape_t*/) : bool
 def wgf_model_get_shadow_shape(model : uint /*wgf_actor_t*/) : int /*wgf_shadow_shape_t*/
+
+// Sets or gets how far a model's BLOB reaches from its middle, in the model's own units, so it is
+// scaled as the model is (default: 0, from the model's size at rest, before any animation).
+//
+// Its edge fades out over the outer part of the radius. Set on a glTF file's root, as the shape is.
+//
+// set_shadow_blob_radius returns false for a handle that isn't a model, or a radius that is
+// negative or not finite.
+def wgf_model_set_shadow_blob_radius(model : uint /*wgf_actor_t*/; radius : float) : bool
+def wgf_model_get_shadow_blob_radius(model : uint /*wgf_actor_t*/) : float
+
+// Sets or gets how much of the light a model's BLOB blocks at its middle, 0..1 (default: 0.6).
+//
+// It is clamped to 0..1, and multiplied by the light's own (wgf_light_set_shadow_strength). Where
+// blobs overlap, the strongest is what shows: they don't add up. A shadow map has no part shadows,
+// so a blob is a fine grain in it, which the light's filter blends: close up it shows a little at
+// WGF_LIGHT_SHADOW_FILTER_SOFT, and plainly at HARD. Set on a glTF file's root, as the shape is.
+//
+// set_shadow_blob_strength returns false for a handle that isn't a model, or a strength that isn't
+// finite.
+def wgf_model_set_shadow_blob_strength(model : uint /*wgf_actor_t*/; strength : float) : bool
+def wgf_model_get_shadow_blob_strength(model : uint /*wgf_actor_t*/) : float
 
 // Plays a glTF file's animations on its root: a model of wgf_mesh_create's mesh.
 //
@@ -6210,6 +6240,78 @@ WGF_SHAPE3D_KIND_RECTANGLE = 3
 WGF_SHAPE3D_KIND_CIRCLE = 4
 WGF_SHAPE3D_KIND_LINE = 5
 WGF_SHAPE3D_KIND_LINE_STRIP = 6
+```
+
+## wgf_trail3d.h
+
+In "Draw in 3D: models, materials, lights, shadows".
+
+A 3D trail: the ribbon a moving edge leaves behind it, such as a sword's as it is swung.
+
+The edge is the line between two points in the trail's own space, which move with its actor: a
+blade's base and its tip. Give the trail a parent that moves, such as the joint of a character's
+hand. While it emits, the ribbon stays in the layer where the edge passed, and each part of it
+fades out over the trail's life.
+
+- The edge is read as its layer is drawn, so it is where the hand is drawn, animation and all.
+- The ribbon curves between frames, so a fast swing doesn't have corners.
+- It is unlit, and drawn from both sides. The models in front of it hide it, and it doesn't hide
+  anything. It doesn't cast a shadow, and isn't culled.
+- It is advanced once a frame, by the frame's time. It isn't advanced while it, or an actor above
+  it, is disabled or paused.
+- A frame its layer isn't drawn in, or it is hidden in, ends the ribbon there: the next part isn't
+  joined to it.
+- The ribbon goes with the trail as it is destroyed.
+
+Trails are actors (wgf_actor.h): place, parent, and destroy them with the actor calls.
+
+```das
+// Creates a trail that doesn't emit yet: its edge is from (0, 0, 0) to (0, 1, 0), its life 0.2
+// seconds, and its color white, fading to a transparent white, drawn added (ADD).
+//
+// Trails are an optional part, enabled with wgf_app_enable_trails (wgf_app.h).
+//
+// Returns 0 if trails aren't enabled (logged once), or there isn't room for another actor.
+def wgf_trail3d_create() : uint /*wgf_actor_t*/
+
+// Sets or gets the edge that leaves the ribbon: its two ends, in the trail's own space.
+//
+// The setter returns false, and doesn't change anything, if a number isn't finite.
+def wgf_trail3d_set_edge(trail : uint /*wgf_actor_t*/; start_x : float; start_y : float; start_z : float; end_x : float; end_y : float; end_z : float) : bool
+def wgf_trail3d_get_edge_start(trail : uint /*wgf_actor_t*/) : float3
+def wgf_trail3d_get_edge_end(trail : uint /*wgf_actor_t*/) : float3
+
+// Sets or gets whether the edge leaves a ribbon as it moves (default: off).
+//
+// Turned off, what it has left still fades out. Turned on again, it starts another ribbon, which
+// isn't joined to the last.
+def wgf_trail3d_set_emitting(trail : uint /*wgf_actor_t*/; emitting : bool) : bool
+def wgf_trail3d_is_emitting(trail : uint /*wgf_actor_t*/) : bool
+
+// Sets or gets the seconds each part of the ribbon lasts (default: 0.2).
+//
+// The setter returns false, and doesn't change anything, for a life that isn't above 0 and finite.
+def wgf_trail3d_set_life(trail : uint /*wgf_actor_t*/; seconds : float) : bool
+def wgf_trail3d_get_life(trail : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the ribbon's color: `start` where the edge is now, blended to `end` where it is
+// about to go (default: white, to a transparent white).
+def wgf_trail3d_set_color(trail : uint /*wgf_actor_t*/; start : uint /*wgf_color_t*/; end : uint /*wgf_color_t*/) : bool
+def wgf_trail3d_get_start_color(trail : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+def wgf_trail3d_get_end_color(trail : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets how the ribbon is drawn over what is behind it (default: ADD).
+//
+// - ADD glows: its color is added, by its alpha, after everything see-through.
+// - BLEND covers: it is drawn among the see-through models, sorted by where the trail is.
+//
+// The setter returns false, and doesn't change anything, for another mode.
+def wgf_trail3d_set_alpha_mode(trail : uint /*wgf_actor_t*/; mode : int /*wgf_alpha_mode_t*/) : bool
+def wgf_trail3d_get_alpha_mode(trail : uint /*wgf_actor_t*/) : int /*wgf_alpha_mode_t*/
+
+// Removes the ribbon at once, such as when what the trail is on is put somewhere else. The next part
+// isn't joined to it.
+def wgf_trail3d_clear(trail : uint /*wgf_actor_t*/) : bool
 ```
 
 ## wgf_easing.h
@@ -13718,4 +13820,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 5144a2e6f8107a65): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API c20bcc0105be870a): edit the generator, not this. -->
