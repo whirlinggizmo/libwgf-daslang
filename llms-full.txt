@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 29443cbf1899a81b.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API ad26edc6a087d175.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -33,6 +33,8 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A health bar or a name tag over a character**: the UI placed each frame where the actor shows: `wgf_layer2d_world_to_screen` in 2D or `wgf_camera3d_world_to_screen` in 3D, then `wgf_ui_set_position` and `wgf_ui_progress`, the bar's size the style's (`wgf_ui_set_style_value`). Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
 - **Buttons, panels, and bars drawn from the game's own art (nine-slice)**: a skin a widget: `wgf_ui_set_skin`, `wgf_ui_set_skin_borders`, `wgf_ui_set_skin_patch`. Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
 - **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`). Example: [gfx-model](examples/gfx-model/scripts/main.das).
+- **Show a character behind a wall, or outline what is selected**: `wgf_model_set_outline` on the model (a file's root for all of it), where it is hidden, in plain view, or both; its line by `wgf_model_set_outline_color` and `wgf_model_set_outline_width`, a silhouette by `wgf_model_set_outline_fill_color`; a hero shows through an outlined horde by `wgf_model_set_outline_priority`.
+- **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
 - **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
@@ -446,7 +448,7 @@ clip2d     size=w,h (wgf_clip2d.h): what is under it clipped to its rectangle (a
 camera3d   fov=radians  clip=near,far  orthographic=true|false  ortho_height=h (wgf_camera3d.h)
 light      type=directional|point|spot (directional without it; what it is created as)
            color=#..  intensity=i  range=r  cone=inner,outer (a spot's, radians)
-           specular=0..1 (how much of its highlight shows)
+           specular=0..1 (how much of its highlight shows)  priority=n (taken before lights of a lower one)
            shadows=true|false  shadow_distance=d  shadow_map_size=n  shadow_strength=s
            shadow_filter=hard|soft|softer  shadow_color=#..  shadow_bias=constant,slope
            (wgf_light.h; created once a layer3d has been, as a model is: before, a plain actor, warned;
@@ -5143,6 +5145,7 @@ Place and aim it with the actor calls (wgf_actor_look_at). A light shines down i
 - Any light can cast shadows (below), turned on for each light.
 - A model is lit by the 8 lights that reach it most, of the up to 256 of its layer that reach the
   camera's view. So give a point or spot light a range: one without a range reaches everything.
+  A light that must not lose its place has a priority (wgf_light_set_priority).
 
 ```das
 // Creates a white light of intensity 1, without a range limit, and a spot cone of pi/6 to pi/4.
@@ -5173,6 +5176,21 @@ def wgf_light_get_intensity(light : uint /*wgf_actor_t*/) : float
 def wgf_light_set_specular(light : uint /*wgf_actor_t*/; amount : float) : bool
 def wgf_light_get_specular(light : uint /*wgf_actor_t*/) : float
 
+// Sets or gets the light's priority, any whole number (default: 0): which lights are taken first where
+// there are more than there is room for.
+//
+// - Lights of a higher priority are taken before those of a lower, whatever their strengths; among equal
+//   ones, as without it. That is so for the 8 that light a model, those that shadow it
+//   (wgf_model_set_max_shadows), the 16 that cast in a layer, and the 256 in view.
+// - So a player's own lamp at 1 lights what it reaches, however many torches are nearer.
+// - It doesn't extend a light's reach: a model outside its range isn't lit by it.
+// - Each light raised is one fewer place for the rest: a model that 8 raised lights reach isn't lit by a
+//   brighter one beside it. Raise few.
+//
+// set_priority returns false for an actor that isn't a light, and get_priority 0.
+def wgf_light_set_priority(light : uint /*wgf_actor_t*/; priority : int) : bool
+def wgf_light_get_priority(light : uint /*wgf_actor_t*/) : int
+
 // Sets or gets how far a point or spot light reaches, in units (default: 0, unlimited).
 //
 // The light fades to nothing at its range. A range below 0 is clamped to 0.
@@ -5202,8 +5220,9 @@ def wgf_light_get_spot_cone(light : uint /*wgf_actor_t*/) : float2
 // - A point light casts every way from it, into six views that share its map. Each view a model is in
 //   draws the model once more, so its map costs more than a spot's. The model it hangs in, such as a
 //   lantern's, shadows it too, unless that model's casting is turned off.
-// - Up to 16 lights cast at once: the first ones a layer's draw finds in its tree. Past that, a
-//   light lights the layer without shadowing it. Of them, a model is shadowed by the 4 that reach it
+// - Up to 16 lights cast at once: those of the highest priority (wgf_light_set_priority), and among
+//   equals the first ones a layer's draw finds in its tree. Past that, a light lights the layer without
+//   shadowing it. Of them, a model is shadowed by the 4 that reach it
 //   most, or as many as it is set to (wgf_model_set_max_shadows).
 // - Each casting light has a map of its own, all of one size: 16 lights at 2048 take 256 MB of the
 //   GPU's memory.
@@ -5926,7 +5945,8 @@ def wgf_model_get_max_shadows(model : uint /*wgf_actor_t*/) : int
 // - The line is drawn outside the model, against its edge, and never over it. Where a wall hides half of
 //   a model, HIDDEN's line follows the hidden half and ends at the wall's edge.
 // - What hides it is what is opaque on its layer. Its own body doesn't, nor does another outlined model
-//   in front of it, and models that overlap have one line around them all. Where a shader leaves a hole
+//   in front of it, and models that overlap have one line around them all
+//   (wgf_model_set_outline_priority says otherwise). Where a shader leaves a hole
 //   in a wall, what is seen through it isn't hidden.
 // - A part hidden by little, a foot sunk in a floor, isn't: by less than a twentieth of the model's size.
 // - It is drawn after the layer's opaque models, under its see-through ones. A see-through model has one too.
@@ -5940,7 +5960,7 @@ def wgf_model_get_max_shadows(model : uint /*wgf_actor_t*/) : int
 //
 // set_outline returns false for a value that isn't a wgf_outline_t. For an actor that isn't a model, each setter
 // here returns false, and each getter 0.
-def wgf_model_set_outline(model : uint /*wgf_actor_t*/; when : int /*wgf_outline_t*/) : bool
+def wgf_model_set_outline(model : uint /*wgf_actor_t*/; outline : int /*wgf_outline_t*/) : bool
 def wgf_model_get_outline(model : uint /*wgf_actor_t*/) : int /*wgf_outline_t*/
 
 // Sets or gets the outline's color (default: white). Its alpha is how strong it is: 0 is no line.
@@ -5959,6 +5979,15 @@ def wgf_model_get_outline_width(model : uint /*wgf_actor_t*/) : float
 // silhouette without a line.
 def wgf_model_set_outline_fill_color(model : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
 def wgf_model_get_outline_fill_color(model : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets the outline's priority, any whole number (default: 0): which outlined models it shows through.
+//
+// - An outlined model of a lower priority hides it as a wall does, so it is outlined through that model.
+//   One of the same priority or a higher one doesn't hide it, and its line isn't drawn over that model.
+// - So with a hero at 1 and a horde at 0, both WGF_OUTLINE_HIDDEN, the hero shows through walls and
+//   through the horde, and the horde through walls alone, one line around those that overlap.
+def wgf_model_set_outline_priority(model : uint /*wgf_actor_t*/; priority : int) : bool
+def wgf_model_get_outline_priority(model : uint /*wgf_actor_t*/) : int
 
 // Sets or gets what the model casts (default: MESH).
 //
@@ -13906,4 +13935,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 29443cbf1899a81b): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API ad26edc6a087d175): edit the generator, not this. -->
