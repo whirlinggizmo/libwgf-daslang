@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API ad26edc6a087d175.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API cd153b6b6c145a27.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -35,6 +35,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`). Example: [gfx-model](examples/gfx-model/scripts/main.das).
 - **Show a character behind a wall, or outline what is selected**: `wgf_model_set_outline` on the model (a file's root for all of it), where it is hidden, in plain view, or both; its line by `wgf_model_set_outline_color` and `wgf_model_set_outline_width`, a silhouette by `wgf_model_set_outline_fill_color`; a hero shows through an outlined horde by `wgf_model_set_outline_priority`.
 - **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0.
+- **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
 - **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
@@ -2143,6 +2144,53 @@ def wgf_layer3d_get_ambient_intensity(layer : uint /*wgf_actor_t*/) : float
 def wgf_layer3d_set_tonemap(layer : uint /*wgf_actor_t*/; tonemap : int /*wgf_layer3d_tonemap_t*/; exposure : float) : bool
 def wgf_layer3d_get_tonemap(layer : uint /*wgf_actor_t*/) : int /*wgf_layer3d_tonemap_t*/
 def wgf_layer3d_get_exposure(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the layer's bloom: how strong the glow around its bright parts is (default: 0, none), such as
+// flames, sparks, and the highlights on metal.
+//
+// - Light past the threshold (wgf_layer3d_set_bloom_threshold) is spread around it, times `strength`, and
+//   added to the picture, which is otherwise as it is without. 0.5 shows; 1 is a lot.
+// - What glows is lit brighter than white, before the tone mapping: by a strong light, an exposure, or a
+//   material whose "emissive" is past 1. So do ADD particles, sprites, and trails where their colors add up past
+//   white. White text, a white marker, and a see-through model's own highlights don't.
+// - A lamp glows in its light's color, though it is shown nearly white. Without tone mapping it glows as it is
+//   shown, cut at white.
+// - It is the layer's alone: 2D, the UI, and other layers don't glow.
+// - A layer with bloom or grading (below) is drawn into an image of its own first, which costs the GPU time by
+//   its pixels, whatever is on the layer: a smaller 3D scale (wgf_render_set_3d_scale) lowers it.
+// - It is for a view on the screen. A layer drawn into a render target of the application's is drawn without
+//   any of these, and so is one on a GPU without such images (logged once).
+//
+// Clamped to 0 or more. set_bloom returns false for a number that isn't finite, as the rest here.
+def wgf_layer3d_set_bloom(layer : uint /*wgf_actor_t*/; strength : float) : bool
+def wgf_layer3d_get_bloom(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets how bright light is to glow (default: 1, white after the layer's exposure). Light past it glows by
+// how far past it is; at 0, all of it does. Clamped to 0 or more.
+def wgf_layer3d_set_bloom_threshold(layer : uint /*wgf_actor_t*/; brightness : float) : bool
+def wgf_layer3d_get_bloom_threshold(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets how far the glow spreads, 0..1 (default: 0.5): at 0 it is a thin rim, at 1 a wide haze. It is a
+// share of the view, so it looks the same at any resolution. Clamped to 0..1.
+def wgf_layer3d_set_bloom_radius(layer : uint /*wgf_actor_t*/; radius : float) : bool
+def wgf_layer3d_get_bloom_radius(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the layer's contrast (default: 1, as it is): above 1, what is dark is darker and what is bright
+// brighter, middle gray as it was; at 0 all of it is equally bright. It changes how bright a color is, not its
+// hue. Clamped to 0 or more. As bloom, it is drawn by an image of the layer's own (wgf_layer3d_set_bloom), and
+// so are the two below. They change the finished picture of the layer, its glow with it.
+def wgf_layer3d_set_contrast(layer : uint /*wgf_actor_t*/; contrast : float) : bool
+def wgf_layer3d_get_contrast(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets how colorful the layer is (default: 1, as it is): 0 is black and white, 2 vivid. Clamped to 0 or
+// more.
+def wgf_layer3d_set_saturation(layer : uint /*wgf_actor_t*/; saturation : float) : bool
+def wgf_layer3d_get_saturation(layer : uint /*wgf_actor_t*/) : float
+
+// Sets or gets a color the layer's light is multiplied by, as a tinted glass before the camera (default: white,
+// as it is): a pale blue for the night, an orange for a fire. Its alpha is ignored.
+def wgf_layer3d_set_color_filter(layer : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
+def wgf_layer3d_get_color_filter(layer : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
 
 // Sets or gets an environment (wgf_environment.h) that lights the layer's PBR models (default:
 // none).
@@ -13935,4 +13983,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API ad26edc6a087d175): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API cd153b6b6c145a27): edit the generator, not this. -->
