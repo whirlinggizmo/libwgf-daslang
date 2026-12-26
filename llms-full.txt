@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 9e54ecd336a01a2f.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API bc065e6b3695b357.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -38,6 +38,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **A custom shader that changes one thing and is lit as everything else: a hole, a dissolve, a tint**: a surface shader (`wgf_shader_create`, `wgf_material_create_custom`) that ends with `wgf_output(wgf_lit(albedo, metallic, roughness, normal), alpha)`, its functions listed at the top of `shaders/wgf.glsl`.
 - **Blood, scorch marks, or a spell's marker on the ground (decals)**: `wgf_app_enable_decals`, then `wgf_decal3d_create` of a picture, placed on the ground as any actor: `wgf_decal3d_set_size`, wet by `wgf_decal3d_set_roughness`, glowing by `wgf_decal3d_set_emissive`, faded by `wgf_decal3d_set_tint`; `wgf_layer3d_set_decal_mode` draws them simpler on a weaker GPU.
+- **Smoke or dust that has the color of the torch beside it, and is dark in the dark**: `wgf_emitter3d_set_lit` at 1 on the emitter, with `wgf_emitter3d_set_alpha_mode` at BLEND (ADD, the default, is for what glows); an emitter for each place, as its particles are lit by the 16 lights that reach them most.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
 - **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
@@ -428,8 +429,8 @@ emitter2d  texture="path"  source_rect=x,y,w,h  frames=columns,rows,count,per_se
            burst=n (that many at once) (in an application with emitters: one that creates one,
            as a game is whose scene files name one; elsewhere a plain actor, warned)
 emitter3d  as emitter2d, in 3D: spawn_box=hx,hy,hz | spawn_sphere=r,
-           velocity=x,y,z[,spread[,variance]], gravity=x,y,z (wgf_emitter3d.h; created once a
-           layer3d has been, as a model is)
+           velocity=x,y,z[,spread[,variance]], gravity=x,y,z, and lit=0..1, light_layer=bits
+           (wgf_emitter3d.h; created once a layer3d has been, as a model is)
 decal3d    texture="path"  normal_texture="path"  size=w,h,d  tint=#..  roughness=0..1 (-1: the surface's)
            emissive=#..  emissive_intensity=i  decal_mask=bits (wgf_decal3d.h): a picture laid on what
            is under it (in an application that has enabled decals, wgf_app_enable_decals)
@@ -4930,8 +4931,8 @@ Each particle is decided when it is born, within the ranges set here: where it s
 it moves, how long it lives, how big it is, and how it spins. The GPU then works out where it
 is from its age, so thousands of particles cost about what spawning them does.
 
-Particles are unlit: they draw the texture times their color. Without a texture, they are white
-squares.
+Particles draw the texture times their color. They are unlit until they are given the layer's light
+(set_lit). Without a texture, they are white squares.
 
 Every emitter is advanced once a frame, by the frame's time, before the frame is drawn. It
 isn't advanced while it, or an actor above it, is disabled.
@@ -5205,6 +5206,30 @@ def wgf_emitter3d_get_spin(emitter : uint /*wgf_actor_t*/) : float2
 def wgf_emitter3d_set_alpha_mode(emitter : uint /*wgf_actor_t*/; mode : int /*wgf_alpha_mode_t*/; cutoff : float) : bool
 def wgf_emitter3d_get_alpha_mode(emitter : uint /*wgf_actor_t*/) : int /*wgf_alpha_mode_t*/
 def wgf_emitter3d_get_alpha_cutoff(emitter : uint /*wgf_actor_t*/) : float
+
+// Sets or gets how much of the layer's light the particles have: from 0, none (the default), which draws
+// their own colors, to 1, all of it. Lit, smoke has the color of the torch beside it, and is dark in the dark.
+//
+// - Each particle is lit as one, at its center, by the layer's lights and its ambient light, its
+//   environment's included. The lights don't cost its pixels anything.
+// - A light reaches it from every side alike, and lights it half as much as a surface that faces the light.
+// - The layer's exposure applies to the light. However bright that is, a particle is never brighter than its own
+//   color, so its tone mapping doesn't have anything to do.
+// - Shadows don't fall on it.
+// - The emitter's particles are lit by the 16 lights that reach them most, by priority (wgf_light.h). So
+//   give each part of a large place an emitter of its own, not one that throws dust all over it.
+// - Between 0 and 1, it is a mix of the two: smoke with a glow of its own.
+//
+// Use BLEND for smoke and dust: with ADD, a dark particle isn't there. `amount` is clamped to 0..1. The
+// setter returns false if it isn't a number.
+def wgf_emitter3d_set_lit(emitter : uint /*wgf_actor_t*/; amount : float) : bool
+def wgf_emitter3d_get_lit(emitter : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the light layers the emitter's particles are on, as bits (default: 1): a light lights them where
+// its mask has one of them, as a model's (wgf_model_set_light_layer). At 0, no light does. Any number is
+// accepted.
+def wgf_emitter3d_set_light_layer(emitter : uint /*wgf_actor_t*/; layers : int) : bool
+def wgf_emitter3d_get_light_layer(emitter : uint /*wgf_actor_t*/) : int
 
 // Sets or gets where the emitter's random numbers start (default: drawn from the global generator as
 // it is created). The same seed and settings yield the same particles. The getter returns the seed as
@@ -14138,4 +14163,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 9e54ecd336a01a2f): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API bc065e6b3695b357): edit the generator, not this. -->
