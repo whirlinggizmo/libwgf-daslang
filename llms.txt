@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API b1b61cd0da46bd8d.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 9e54ecd336a01a2f.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -37,6 +37,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0; a light that is to leave some models out by `wgf_light_set_light_mask` and `wgf_model_set_light_layer`.
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **A custom shader that changes one thing and is lit as everything else: a hole, a dissolve, a tint**: a surface shader (`wgf_shader_create`, `wgf_material_create_custom`) that ends with `wgf_output(wgf_lit(albedo, metallic, roughness, normal), alpha)`, its functions listed at the top of `shaders/wgf.glsl`.
+- **Blood, scorch marks, or a spell's marker on the ground (decals)**: `wgf_app_enable_decals`, then `wgf_decal3d_create` of a picture, placed on the ground as any actor: `wgf_decal3d_set_size`, wet by `wgf_decal3d_set_roughness`, glowing by `wgf_decal3d_set_emissive`, faded by `wgf_decal3d_set_tint`; `wgf_layer3d_set_decal_mode` draws them simpler on a weaker GPU.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
 - **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
@@ -61,7 +62,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_handle.h`: An opaque number that refers to an object or a resource that libwgf owns, such as a texture, a model, a voice, or a file task.
 - `wgf_identity.h`: The application's identity: its company and product names, which name where its saved files and its downloaded assets are stored natively.
 - `wgf_layer2d.h`: A 2D layer: the root of a 2D tree, in logical pixels from the top-left, with y down.
-- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`.
+- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`, `WGF_DECAL_MODE_*`.
 - `wgf_play_state.h`: The state of whatever plays over time: for now, an audio voice and a model's animation. Constants: `WGF_PLAY_STATE_*`.
 - `wgf_world.h`: The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h), the events they raise, and the simulated actors written out as text. Constants: `WGF_WORLD_EVENT_*`.
 
@@ -87,6 +88,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_blend_space.h`: Blend spaces: a model's animations blended by where a position is among them, as Godot's 2D blend space.
 - `wgf_camera3d.h`: A 3D camera: an actor the world is seen from (see wgf_draw_begin_3d).
 - `wgf_cubemap.h`: A cubemap: six square images on the GPU, one for each direction (+X, -X, +Y, -Y, +Z, -Z). Constants: `WGF_CUBEMAP_LAYOUT_*`.
+- `wgf_decal3d.h`: A 3D decal: a picture laid on the surfaces inside a box, such as blood and scorch marks on a floor, a spell's marker, or a crack in a wall.
 - `wgf_emitter3d.h`: A 3D particle emitter: an actor that owns many particles, on a 3D layer.
 - `wgf_environment.h`: An environment: the light all around a 3D layer, from a panorama image.
 - `wgf_light.h`: A light: an actor that lights the layer it is on (wgf_layer3d.h). Constants: `WGF_LIGHT_TYPE_*`, `WGF_LIGHT_SHADOW_FILTER_*`.
@@ -204,4 +206,4 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - [ecs-scenes](examples/ecs-scenes/scripts/main.das): scenes built in code: a title, play, a pause menu over it, and game over, changed through each transition.
 - [template](template/scripts/main.das): what `tools/new.py` copies.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API b1b61cd0da46bd8d): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 9e54ecd336a01a2f): edit the generator, not this. -->

@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API b1b61cd0da46bd8d.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 9e54ecd336a01a2f.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -37,6 +37,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0; a light that is to leave some models out by `wgf_light_set_light_mask` and `wgf_model_set_light_layer`.
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **A custom shader that changes one thing and is lit as everything else: a hole, a dissolve, a tint**: a surface shader (`wgf_shader_create`, `wgf_material_create_custom`) that ends with `wgf_output(wgf_lit(albedo, metallic, roughness, normal), alpha)`, its functions listed at the top of `shaders/wgf.glsl`.
+- **Blood, scorch marks, or a spell's marker on the ground (decals)**: `wgf_app_enable_decals`, then `wgf_decal3d_create` of a picture, placed on the ground as any actor: `wgf_decal3d_set_size`, wet by `wgf_decal3d_set_roughness`, glowing by `wgf_decal3d_set_emissive`, faded by `wgf_decal3d_set_tint`; `wgf_layer3d_set_decal_mode` draws them simpler on a weaker GPU.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
 - **A level, a menu, or a whole scene as a file, not code**: a scene file: `wgf_scene_create_from_file` for a whole scene, `wgf_scene_file_spawn` for content, `wgf_prefab_spawn` for what is created during play. Example: [ecs-scene-from-file](examples/ecs-scene-from-file/scripts/main.das).
 - **A pause menu**: the game suspended and a modal over it: `wgf_loop_set_suspended`, then `wgf_ui_begin_modal`, its buttons, and `wgf_ui_end_modal`, closed where `wgf_ui_is_modal_cancelled`; or a scene of its own pushed over play (`wgf_stage_push_scene`), not opaque (`wgf_scene_set_opaque`).
@@ -61,7 +62,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_handle.h`: An opaque number that refers to an object or a resource that libwgf owns, such as a texture, a model, a voice, or a file task.
 - `wgf_identity.h`: The application's identity: its company and product names, which name where its saved files and its downloaded assets are stored natively.
 - `wgf_layer2d.h`: A 2D layer: the root of a 2D tree, in logical pixels from the top-left, with y down.
-- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`.
+- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`, `WGF_DECAL_MODE_*`.
 - `wgf_play_state.h`: The state of whatever plays over time: for now, an audio voice and a model's animation. Constants: `WGF_PLAY_STATE_*`.
 - `wgf_world.h`: The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h), the events they raise, and the simulated actors written out as text. Constants: `WGF_WORLD_EVENT_*`.
 
@@ -87,6 +88,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_blend_space.h`: Blend spaces: a model's animations blended by where a position is among them, as Godot's 2D blend space.
 - `wgf_camera3d.h`: A 3D camera: an actor the world is seen from (see wgf_draw_begin_3d).
 - `wgf_cubemap.h`: A cubemap: six square images on the GPU, one for each direction (+X, -X, +Y, -Y, +Z, -Z). Constants: `WGF_CUBEMAP_LAYOUT_*`.
+- `wgf_decal3d.h`: A 3D decal: a picture laid on the surfaces inside a box, such as blood and scorch marks on a floor, a spell's marker, or a crack in a wall.
 - `wgf_emitter3d.h`: A 3D particle emitter: an actor that owns many particles, on a 3D layer.
 - `wgf_environment.h`: An environment: the light all around a 3D layer, from a panorama image.
 - `wgf_light.h`: A light: an actor that lights the layer it is on (wgf_layer3d.h). Constants: `WGF_LIGHT_TYPE_*`, `WGF_LIGHT_SHADOW_FILTER_*`.
@@ -428,6 +430,9 @@ emitter2d  texture="path"  source_rect=x,y,w,h  frames=columns,rows,count,per_se
 emitter3d  as emitter2d, in 3D: spawn_box=hx,hy,hz | spawn_sphere=r,
            velocity=x,y,z[,spread[,variance]], gravity=x,y,z (wgf_emitter3d.h; created once a
            layer3d has been, as a model is)
+decal3d    texture="path"  normal_texture="path"  size=w,h,d  tint=#..  roughness=0..1 (-1: the surface's)
+           emissive=#..  emissive_intensity=i  decal_mask=bits (wgf_decal3d.h): a picture laid on what
+           is under it (in an application that has enabled decals, wgf_app_enable_decals)
 trail3d    edge_start=x,y,z  edge_end=x,y,z  emitting=true|false  life=seconds  color=#..,#..
            alpha=add|blend (wgf_trail3d.h): the ribbon its edge leaves as it moves (in an
            application that has enabled trails, wgf_app_enable_trails)
@@ -725,6 +730,7 @@ def wgf_app_is_autopilot_enabled() : bool
 //   font FAILED.
 // - characters: a body of type WGF_BODY3D_TYPE_CHARACTER (wgf_body3d.h), about 42 KB.
 // - clips: 2D clips (wgf_clip2d.h), and a scene file's `clip2d` lines.
+// - decals: pictures laid on a 3D layer's surfaces (wgf_decal3d.h), and a scene file's `decal3d` lines.
 // - emitters: particles (wgf_emitter2d.h, wgf_emitter3d.h), and a scene file's emitter lines.
 // - environments: wgf_environment_create, and a scene file's `environment=` and `background=`.
 // - gltf: a mesh from a glTF file (wgf_mesh_create), and a scene file's `model path=`.
@@ -766,7 +772,9 @@ def wgf_app_enable_physics3d() : bool
 def wgf_app_is_physics3d_enabled() : bool
 def wgf_app_enable_shadows() : bool
 def wgf_app_is_shadows_enabled() : bool
+def wgf_app_enable_decals() : bool
 def wgf_app_enable_trails() : bool
+def wgf_app_is_decals_enabled() : bool
 def wgf_app_is_trails_enabled() : bool
 def wgf_app_enable_vehicles() : bool
 def wgf_app_is_vehicles_enabled() : bool
@@ -1855,6 +1863,7 @@ WGF_ACTOR_KIND_SPRITE_BATCH = 14
 WGF_ACTOR_KIND_TILEMAP_LAYER = 15
 WGF_ACTOR_KIND_CLIP2D = 16
 WGF_ACTOR_KIND_TRAIL3D = 17
+WGF_ACTOR_KIND_DECAL3D = 18
 
 // What wgf_actor_destroy does with the actor's children.
 // wgf_actor_destroy_t: int constants
@@ -2148,6 +2157,20 @@ def wgf_layer3d_set_tonemap(layer : uint /*wgf_actor_t*/; tonemap : int /*wgf_la
 def wgf_layer3d_get_tonemap(layer : uint /*wgf_actor_t*/) : int /*wgf_layer3d_tonemap_t*/
 def wgf_layer3d_get_exposure(layer : uint /*wgf_actor_t*/) : float
 
+// Sets or gets how the layer's decals are drawn (default: WGF_DECAL_MODE_FULL), a game's quality to choose.
+//
+// At FULL a decal is lit as the surface is, with its own roughness and bumps: blood can be wet. Each pixel of a
+// model that decals reach costs more, whether it is under one or not.
+//
+// At SIMPLE a decal darkens and colors what is drawn under it, and adds its own light. It has the surface's light
+// and shadows, and costs little. Its roughness and normal map aren't used, skinned models don't show any, and a
+// model isn't limited to 8. One that moves each frame, or is on something that does, costs CPU time in proportion
+// to the triangles under it.
+//
+// set_decal_mode returns false if `mode` isn't a wgf_decal_mode_t.
+def wgf_layer3d_set_decal_mode(layer : uint /*wgf_actor_t*/; mode : int /*wgf_decal_mode_t*/) : bool
+def wgf_layer3d_get_decal_mode(layer : uint /*wgf_actor_t*/) : int /*wgf_decal_mode_t*/
+
 // Sets or gets the layer's bloom: how strong the glow around its bright parts is (default: 0, none), such as
 // flames, sparks, and the highlights on metal.
 //
@@ -2268,6 +2291,12 @@ def wgf_layer3d_is_depth_cleared(layer : uint /*wgf_actor_t*/) : bool
 WGF_LAYER3D_TONEMAP_NONE = 0
 WGF_LAYER3D_TONEMAP_NEUTRAL = 1
 WGF_LAYER3D_TONEMAP_ACES = 2
+
+// How a layer's decals are drawn (wgf_decal3d.h, wgf_layer3d_set_decal_mode).
+// wgf_decal_mode_t: int constants
+WGF_DECAL_MODE_NONE = 0
+WGF_DECAL_MODE_SIMPLE = 1
+WGF_DECAL_MODE_FULL = 2
 ```
 
 ## wgf_play_state.h
@@ -4808,6 +4837,86 @@ WGF_CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE = 4
 WGF_CUBEMAP_LAYOUT_FACES = 5
 ```
 
+## wgf_decal3d.h
+
+In "Draw in 3D: models, materials, lights, shadows".
+
+A 3D decal: a picture laid on the surfaces inside a box, such as blood and scorch marks on a floor, a
+spell's marker, or a crack in a wall.
+
+The box is around its actor. The picture is seen from above it, along its y axis, and laid down onto what is
+in the box: its top toward -z, its right toward +x, as on a plane mesh. So a decal placed on a floor, without
+a turn, lies on it. To lay one on a wall, turn it so that its y axis points out of the wall.
+
+- It is laid on the models of its layer that are lit (PBR), each a decal's mask lights on
+  (wgf_decal3d_set_decal_mask), and by the layer's mode (wgf_layer3d_set_decal_mode): at FULL, characters
+  too, moving or not. Unlit models, sprites, and particles don't have any.
+- It changes the surface before it is lit, so the lights and shadows fall on both alike, and the bumps of a
+  stone floor still show through blood.
+- It fades near the top and the bottom of its box, and on what is steep to it: a decal on a floor doesn't
+  climb the wall beside it.
+- Where decals overlap, the one later in the layer's tree is on top.
+- A model shows 8 at most, the last that reach it (wgf_model_set_max_decals). So a floor in pieces shows more
+  than one that is a single mesh.
+- It doesn't hide anything, cast a shadow, or stop a ray. Only what it is on costs more to draw.
+
+Decals are actors (wgf_actor.h): place, parent, and destroy them with the actor calls. A decal under a joint
+of a character moves with it.
+
+```das
+// Creates a decal 1 by 1 by 1 of `texture`, whose alpha is how much it covers. Its mask is every layer, its tint
+// white, and it has neither bumps, a roughness, nor a light of its own. A decal of texture 0 is plain, its tint's
+// color. Until its texture is READY it isn't drawn.
+//
+// Decals are an optional part, enabled with wgf_app_enable_decals (wgf_app.h).
+//
+// Returns 0 if decals aren't enabled (logged once), or there isn't room for another actor.
+def wgf_decal3d_create(texture : uint /*wgf_texture_t*/) : uint /*wgf_actor_t*/
+
+// Sets or gets the picture. It is drawn at 1024 by 1024 at most, whatever its size, and a layer can show 64
+// different pictures at once, normal maps counted (past them a decal isn't drawn, logged once). A texture view
+// can't be one. set_texture returns false for a handle that isn't a texture, and accepts 0.
+def wgf_decal3d_set_texture(decal : uint /*wgf_actor_t*/; texture : uint /*wgf_texture_t*/) : bool
+def wgf_decal3d_get_texture(decal : uint /*wgf_actor_t*/) : uint /*wgf_texture_t*/
+
+// Sets or gets the box's size: `width` along x, `height` along y, and `depth` along z (default: 1 each). The
+// height is how far above and below its actor it reaches: enough for the ground's rises, and less than a room.
+// The setter returns false, and doesn't change anything, unless each is above 0 and finite.
+def wgf_decal3d_set_size(decal : uint /*wgf_actor_t*/; width : float; height : float; depth : float) : bool
+def wgf_decal3d_get_size(decal : uint /*wgf_actor_t*/) : float3
+
+// Sets or gets the color the picture is multiplied by (default: white). Its alpha is how much the decal covers:
+// to fade one out, take it to 0.
+def wgf_decal3d_set_tint(decal : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/) : bool
+def wgf_decal3d_get_tint(decal : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets a normal map for the decal (default: 0, none), as glTF's: its bumps are added to the surface's
+// own, as far as the picture covers. Until it is READY the decal is drawn without.
+def wgf_decal3d_set_normal_texture(decal : uint /*wgf_actor_t*/; texture : uint /*wgf_texture_t*/) : bool
+def wgf_decal3d_get_normal_texture(decal : uint /*wgf_actor_t*/) : uint /*wgf_texture_t*/
+
+// Sets or gets how rough the surface is where the decal covers it, 0..1: 0.1 is wet, 0.9 is dry (default: -1,
+// as rough as the surface is). It is clamped to 1, and any number below 0 is -1. set_roughness returns false for
+// a number that isn't one.
+def wgf_decal3d_set_roughness(decal : uint /*wgf_actor_t*/; roughness : float) : bool
+def wgf_decal3d_get_roughness(decal : uint /*wgf_actor_t*/) : float
+
+// Sets or gets the light the decal gives off (default: none, an intensity of 0): the picture's color times
+// `color` times `intensity`, whatever light falls on it, such as a spell's marker in the dark. Past 1 it is
+// brighter than white, and glows where the layer has bloom (wgf_layer3d_set_bloom). It doesn't light anything
+// else. The intensity is clamped to 0 or more; the color's alpha is ignored.
+def wgf_decal3d_set_emissive(decal : uint /*wgf_actor_t*/; color : uint /*wgf_color_t*/; intensity : float) : bool
+def wgf_decal3d_get_emissive_color(decal : uint /*wgf_actor_t*/) : uint /*wgf_color_t*/
+def wgf_decal3d_get_emissive_intensity(decal : uint /*wgf_actor_t*/) : float
+
+// Sets or gets which models the decal is laid on, as bits: their decal layers (default: -1, all of them). It is
+// laid on a model where its mask has a bit of the model's (wgf_model_set_decal_layer), as a light lights one
+// (wgf_light_set_light_mask). To keep a floor's blood off the characters who walk over it, put them on layer 2,
+// and give the blood `~2`.
+def wgf_decal3d_set_decal_mask(decal : uint /*wgf_actor_t*/; mask : int) : bool
+def wgf_decal3d_get_decal_mask(decal : uint /*wgf_actor_t*/) : int
+```
+
 ## wgf_emitter3d.h
 
 In "Draw in 3D: models, materials, lights, shadows".
@@ -6016,6 +6125,22 @@ def wgf_model_get_max_shadows(model : uint /*wgf_actor_t*/) : int
 // accepted. get_light_layer returns 0 for a handle that isn't a model.
 def wgf_model_set_light_layer(model : uint /*wgf_actor_t*/; layers : int) : bool
 def wgf_model_get_light_layer(model : uint /*wgf_actor_t*/) : int
+
+// Sets or gets the decal layers the model is on, as bits (default: 1). A decal is laid on the model where its
+// mask has one of them (wgf_decal3d_set_decal_mask), and every decal is until it is given one. At 0, none is.
+//
+// Set on a glTF file's root, it is that of each of its nodes that doesn't have its own. Any number is accepted.
+// get_decal_layer returns 0 for a handle that isn't a model.
+def wgf_model_set_decal_layer(model : uint /*wgf_actor_t*/; layers : int) : bool
+def wgf_model_get_decal_layer(model : uint /*wgf_actor_t*/) : int
+
+// Sets or gets how many decals each part of the model shows at once, 0..8 (default: 8): the last that reach it,
+// which are on top. Each costs time on every pixel of the part, so fewer is for a weaker GPU.
+//
+// Set on a glTF file's root, it is that of each of its nodes that doesn't have its own. It is clamped to 0..8.
+// get_max_decals returns 0 for a handle that isn't a model.
+def wgf_model_set_max_decals(model : uint /*wgf_actor_t*/; count : int) : bool
+def wgf_model_get_max_decals(model : uint /*wgf_actor_t*/) : int
 
 // Sets or gets an outline around the model, in a color of its own, over what hides it (default:
 // WGF_OUTLINE_NONE).
@@ -14013,4 +14138,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API b1b61cd0da46bd8d): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 9e54ecd336a01a2f): edit the generator, not this. -->
