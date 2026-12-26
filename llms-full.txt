@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API cd153b6b6c145a27.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API b1b61cd0da46bd8d.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -34,7 +34,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **Buttons, panels, and bars drawn from the game's own art (nine-slice)**: a skin a widget: `wgf_ui_set_skin`, `wgf_ui_set_skin_borders`, `wgf_ui_set_skin_patch`. Example: [ui-pinned](examples/ui-pinned/scripts/main.das).
 - **A part of a loaded model: a wheel, a hand, a turret**: `wgf_model_find_node` returns the glTF node's actor by its name, moved and parented to as any actor; a scene file addresses it by path (`actor car/wheel_fl`). Example: [gfx-model](examples/gfx-model/scripts/main.das).
 - **Show a character behind a wall, or outline what is selected**: `wgf_model_set_outline` on the model (a file's root for all of it), where it is hidden, in plain view, or both; its line by `wgf_model_set_outline_color` and `wgf_model_set_outline_width`, a silhouette by `wgf_model_set_outline_fill_color`; a hero shows through an outlined horde by `wgf_model_set_outline_priority`.
-- **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0.
+- **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, and small ones made cheaper by `wgf_light_set_specular` at 0; a light that is to leave some models out by `wgf_light_set_light_mask` and `wgf_model_set_light_layer`.
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **A custom shader that changes one thing and is lit as everything else: a hole, a dissolve, a tint**: a surface shader (`wgf_shader_create`, `wgf_material_create_custom`) that ends with `wgf_output(wgf_lit(albedo, metallic, roughness, normal), alpha)`, its functions listed at the top of `shaders/wgf.glsl`.
 - **Find an actor, or walk the tree**: `wgf_actor_find` by a path from a parent, `wgf_layer2d_find_actor` and `wgf_layer3d_find_actor` by a name anywhere on a layer, `wgf_actor_find_with_behavior`, and `wgf_actor_get_child_count` with `wgf_actor_get_child`. Example: [asteroids](examples/asteroids/scripts/main.das), [gfx-model](examples/gfx-model/scripts/main.das).
@@ -5244,6 +5244,22 @@ def wgf_light_get_specular(light : uint /*wgf_actor_t*/) : float
 def wgf_light_set_priority(light : uint /*wgf_actor_t*/; priority : int) : bool
 def wgf_light_get_priority(light : uint /*wgf_actor_t*/) : int
 
+// Sets or gets which models the light lights, as bits: the light layers it lights (default: -1, all of
+// them). It lights a model where its mask has a bit of the model's light layers
+// (wgf_model_set_light_layer).
+//
+// - The bits are as a collider's (wgf_collider_set_collision_layer and _mask), but one way: the light has a
+//   mask, and a model doesn't. To leave a layer out, clear its bit: `~2` lights all but layer 2.
+// - A model left out still casts the light's shadows on what it does light: a wall that a hero's lamp doesn't
+//   light still blocks it.
+// - A light doesn't count for a model it leaves out: it takes none of the places for the model's lights, or for
+//   those that shadow it, whatever its priority.
+// - The layer's ambient light and environment aren't lights, and light every model.
+//
+// Any number is accepted. set_light_mask returns false for an actor that isn't a light, and get_light_mask 0.
+def wgf_light_set_light_mask(light : uint /*wgf_actor_t*/; mask : int) : bool
+def wgf_light_get_light_mask(light : uint /*wgf_actor_t*/) : int
+
 // Sets or gets how far a point or spot light reaches, in units (default: 0, unlimited).
 //
 // The light fades to nothing at its range. A range below 0 is clamped to 0.
@@ -5991,6 +6007,15 @@ def wgf_model_is_shadow_receiving(model : uint /*wgf_actor_t*/) : bool
 // to 0..8. get_max_shadows returns 0 for a handle that isn't a model.
 def wgf_model_set_max_shadows(model : uint /*wgf_actor_t*/; count : int) : bool
 def wgf_model_get_max_shadows(model : uint /*wgf_actor_t*/) : int
+
+// Sets or gets the light layers the model is on, as bits (default: 1). A light lights the model where its mask
+// has one of them (wgf_light_set_light_mask), and every light does until it is given one: so put the tops of
+// the walls on layer 2, and have a hero's lamp leave 2 out. At 0, no light does.
+//
+// Set on a glTF file's root, it is that of each of its nodes that doesn't have its own. Any number is
+// accepted. get_light_layer returns 0 for a handle that isn't a model.
+def wgf_model_set_light_layer(model : uint /*wgf_actor_t*/; layers : int) : bool
+def wgf_model_get_light_layer(model : uint /*wgf_actor_t*/) : int
 
 // Sets or gets an outline around the model, in a color of its own, over what hides it (default:
 // WGF_OUTLINE_NONE).
@@ -13988,4 +14013,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API cd153b6b6c145a27): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API b1b61cd0da46bd8d): edit the generator, not this. -->
