@@ -26,7 +26,7 @@
 
 ### wgf_render.h
 
-`wgf_render_`: set_clear_color, get_clear_color, get_width, get_height, get_dpi_scale, set_3d_scale, get_3d_scale, get_draw_calls, get_triangle_count, get_gpu_bytes, is_context_lost, is_context_restored, begin_target, end_target, read_screen, set_target_clear_color, get_target_clear_color, add_effect, clear_effects, get_effect_count, set_placeholder, get_placeholder, clear_depth, push_clip, pop_clip
+`wgf_render_`: set_clear_color, get_clear_color, get_width, get_height, get_dpi_scale, set_3d_scale, get_3d_scale, get_draw_calls, get_triangle_count, get_gpu_bytes, get_waiting_count, is_context_lost, is_context_restored, begin_target, end_target, read_screen, set_target_clear_color, get_target_clear_color, add_effect, clear_effects, get_effect_count, set_placeholder, get_placeholder, clear_depth, push_clip, pop_clip
 
 ### wgf_time.h
 
@@ -56,7 +56,7 @@
 
 ### wgf_layer3d.h
 
-`wgf_layer3d_`: create, draw, draw_with, set_camera, get_camera, find_actor, pick, pick_ray, set_ambient, get_ambient_color, get_ambient_intensity, set_tonemap, get_tonemap, get_exposure, set_decal_mode, get_decal_mode, set_bloom, get_bloom, set_bloom_threshold, get_bloom_threshold, set_bloom_radius, get_bloom_radius, set_contrast, get_contrast, set_saturation, get_saturation, set_color_filter, get_color_filter, set_environment, get_environment, get_environment_intensity, get_environment_rotation, set_background, get_background, get_background_blur, set_culling, is_culling, set_depth_cleared, is_depth_cleared
+`wgf_layer3d_`: create, draw, prepare_shaders, draw_with, set_camera, get_camera, find_actor, pick, pick_ray, set_ambient, get_ambient_color, get_ambient_intensity, set_tonemap, get_tonemap, get_exposure, set_decal_mode, get_decal_mode, set_bloom, get_bloom, set_bloom_threshold, get_bloom_threshold, set_bloom_radius, get_bloom_radius, set_contrast, get_contrast, set_saturation, get_saturation, set_color_filter, get_color_filter, set_environment, get_environment, get_environment_intensity, get_environment_rotation, set_background, get_background, get_background_blur, set_culling, is_culling, set_depth_cleared, is_depth_cleared
 
 ### wgf_world.h
 
@@ -160,7 +160,7 @@
 
 ### wgf_model.h
 
-`wgf_model_`: create, set_mesh, get_mesh, set_tint, get_tint, set_mask_tint, get_mask_tint, set_instance_value, get_instance_value, set_material, get_material, set_shadow_casting, is_shadow_casting, set_shadow_receiving, is_shadow_receiving, set_max_shadows, get_max_shadows, set_light_layer, get_light_layer, set_decal_layer, get_decal_layer, set_max_decals, get_max_decals, set_outline, get_outline, set_outline_color, get_outline_color, set_outline_width, get_outline_width, set_outline_fill_color, get_outline_fill_color, set_outline_priority, get_outline_priority, set_shadow_shape, get_shadow_shape, set_shadow_blob_radius, get_shadow_blob_radius, set_shadow_blob_strength, get_shadow_blob_strength, get_animation_count, get_animation_name, find_animation, get_animation_duration, play_animation, get_animation, get_animation_weight, pause_animation, resume_animation, stop_animation, get_animation_state, set_animation_time_scale, get_animation_time_scale, set_animation_loop, is_animation_loop, set_animation_time, get_animation_time, play_layer_animation, stop_layer_animation, get_layer_animation, get_layer_state, get_layer_weight, set_layer_time_scale, get_layer_time_scale, set_layer_time, get_layer_time, sync_animation, find_node, set_animations, get_animations, set_root_motion_held, is_root_motion_held, play_blend_space, get_blend_space, set_blend_position, get_blend_position, pop_animation_events, get_bounds_min, get_bounds_max, pick_ray
+`wgf_model_`: create, set_mesh, get_mesh, set_tint, get_tint, set_mask_tint, get_mask_tint, set_instance_value, get_instance_value, set_material, get_material, set_shadow_casting, is_shadow_casting, set_shadow_receiving, is_shadow_receiving, set_max_shadows, get_max_shadows, set_max_lights, get_max_lights, set_light_layer, get_light_layer, set_decal_layer, get_decal_layer, set_max_decals, get_max_decals, set_outline, get_outline, set_outline_color, get_outline_color, set_outline_width, get_outline_width, set_outline_fill_color, get_outline_fill_color, set_outline_priority, get_outline_priority, set_shadow_shape, get_shadow_shape, set_shadow_blob_radius, get_shadow_blob_radius, set_shadow_blob_strength, get_shadow_blob_strength, get_animation_count, get_animation_name, find_animation, get_animation_duration, play_animation, get_animation, get_animation_weight, pause_animation, resume_animation, stop_animation, get_animation_state, set_animation_time_scale, get_animation_time_scale, set_animation_loop, is_animation_loop, set_animation_time, get_animation_time, play_layer_animation, stop_layer_animation, get_layer_animation, get_layer_state, get_layer_weight, set_layer_time_scale, get_layer_time_scale, set_layer_time, get_layer_time, sync_animation, find_node, set_animations, get_animations, set_root_motion_held, is_root_motion_held, play_blend_space, get_blend_space, set_blend_position, get_blend_position, pop_animation_events, get_bounds_min, get_bounds_max, pick_ray
 
 ### wgf_shader.h
 
@@ -366,7 +366,7 @@
 
 ### wgf_resource.h
 
-`wgf_resource_`: get_status, get_path, release, set_owner, get_owner, set_load_budget, get_load_budget
+`wgf_resource_`: get_status, get_path, release, set_owner, get_owner, get_pending_count, get_failed_count, set_load_budget, get_load_budget
 
 ### wgf_text_buffer.h
 
@@ -418,4 +418,4 @@
 
 `wgf_trig_`: sin, cos, tan, cos_sin, atan2, asin, acos
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API bc065e6b3695b357): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 154c22d989cf6150): edit the generator, not this. -->
