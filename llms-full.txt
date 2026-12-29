@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API b4bf3f3e34c0a12e.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API bb0a0fac20102c92.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -6500,13 +6500,14 @@ def wgf_model_get_shadow_blob_strength(model : uint /*wgf_actor_t*/) : float
 //                    READY), one's name ("" for none), the first one so named (-1 for
 //                    none), and its length in seconds (its last key's time; 0 for none)
 //   play             plays `animation` from its start (from its end with a negative time
-//                    scale),
-//                    PLAYING, from any state. It is posed at once. A `fade` > 0 crossfades
-//                    into it over that many seconds, from what shows now: the clip that was
-//                    playing, still moving, or the pose held (a crossfade's middle, or a
-//                    clip not moving). Each node's place, turn, and scale are blended. A
-//                    `fade` of 0 or less cuts to it. A node that another animation of the
-//                    file moves, and this one doesn't, is at the file's rest pose. Played
+//                    scale), PLAYING, from any state: again and again with `loop`, once
+//                    without. It is posed at once. A `fade` > 0 crossfades into it over
+//                    that many seconds, from what shows now: the clip that was playing,
+//                    still moving, and looping or not as it did, or the pose held (a
+//                    crossfade's middle, or a clip not moving). Each node's place, turn,
+//                    and scale are blended. A `fade` of 0 or less cuts to it. A node that
+//                    another animation of the file moves, and this one doesn't, is at the
+//                    file's rest pose. Played
 //                    before the file is READY, it plays once the file is there. If the file
 //                    hasn't that animation, it is dropped then (warned). Returns false for
 //                    a model that isn't a file's root, a negative animation, a fade that
@@ -6527,7 +6528,7 @@ def wgf_model_get_shadow_blob_strength(model : uint /*wgf_actor_t*/) : float
 //                    backwards. 0 holds, still PLAYING. Returns false for a time scale
 //                    that isn't finite
 //   loop             wraps at the end (the default), or holds the last pose and becomes
-//                    COMPLETE
+//                    COMPLETE. Each play states it; set_loop changes it for what plays now
 //   time             where it is, in seconds from its start. set_time poses it there at
 //                    once, wrapped when looping and clamped to [0, duration] when not. It
 //                    leaves the state as it is. Returns false for a time that isn't finite
@@ -6544,7 +6545,7 @@ def wgf_model_get_animation_count(model : uint /*wgf_actor_t*/) : int
 def wgf_model_get_animation_name(model : uint /*wgf_actor_t*/; animation : int) : string
 def wgf_model_find_animation(model : uint /*wgf_actor_t*/; name : string) : int
 def wgf_model_get_animation_duration(model : uint /*wgf_actor_t*/; animation : int) : float
-def wgf_model_play_animation(model : uint /*wgf_actor_t*/; animation : int; fade : float) : bool
+def wgf_model_play_animation(model : uint /*wgf_actor_t*/; animation : int; fade : float; loop : bool) : bool
 def wgf_model_get_animation(model : uint /*wgf_actor_t*/) : int
 def wgf_model_get_animation_weight(model : uint /*wgf_actor_t*/) : float
 def wgf_model_pause_animation(model : uint /*wgf_actor_t*/) : bool
@@ -6622,8 +6623,9 @@ def wgf_model_is_root_motion_held(model : uint /*wgf_actor_t*/) : bool
 // - set_blend_position places the blend: each frame, as the character turns or speeds up. It
 //   starts at (0, 0).
 // - Its clips play in step, the blend moving through its length (its clips' lengths averaged by
-//   their weights) at the model's time scale. Pause, resume, stop, loop, and state work as they do for
-//   a clip. The time (set_animation_time, get_animation_time) is the blend's, in seconds of that
+//   their weights) at the model's time scale. It loops, whatever was played before it, until
+//   set_animation_loop changes it. Pause, resume, stop, and state work as they do for a clip.
+//   The time (set_animation_time, get_animation_time) is the blend's, in seconds of that
 //   length.
 // - get_animation returns the clip weighed most now.
 // - sync_animation copies the space, its position, and its phase, so a modular character's parts
@@ -14400,4 +14402,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API b4bf3f3e34c0a12e): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API bb0a0fac20102c92): edit the generator, not this. -->
