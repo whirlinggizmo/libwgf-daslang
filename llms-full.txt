@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API daf66b4e6f422564.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API ab412c084948fc3e.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -38,6 +38,8 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A hall of torches: many lights, and which of them count**: each with a range (`wgf_light_set_range`), a model lit by the 8 that reach it most; one that must always count raised by `wgf_light_set_priority`, how many shadow a model by `wgf_model_set_max_shadows`, how many light it by `wgf_model_set_max_lights` (2 or 3 for a hall's small things), and small lights made cheaper by `wgf_light_set_specular` at 0; a light that is to leave some models out by `wgf_light_set_light_mask` and `wgf_model_set_light_layer`.
 - **The shadows of a crowd, cheaply**: `wgf_model_set_shadow_mesh` on each character: one lighter mesh of the same skeleton for all of them, so that a light draws them at once, however each is dressed; or a soft blob under each, `wgf_model_set_shadow_shape` with WGF_SHADOW_SHAPE_BLOB.
 - **A loading screen that lifts once everything is there, without a stop as something first appears**: create what the scene requires and wait until `wgf_resource_get_pending_count` is 0 (`wgf_resource_get_failed_count` for what is missing); then `wgf_layer3d_prepare_shaders` with what may change in play, draw the scene behind the cover, and lift it once `wgf_render_get_waiting_count` is 0.
+- **A settings menu's graphics: smooth edges on or off, sharp or fast, without a restart**: the window opened without WGF_WINDOW_FLAG_MSAA, then `wgf_render_set_3d_msaa_samples` at 4 or 1 and `wgf_render_set_3d_scale` below 1, whenever the player changes them; the 2D and the UI stay sharp.
+- **A phone whose display is so dense that the game draws slowly**: `wgf_window_set_max_dpi_scale` at 2 before the run, for the whole window; or `wgf_render_set_3d_scale` for the 3D alone, as the game runs, with the text and the UI at the full density.
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **Many still lights, a hall of torches or a street of lamps, for about what one costs**: `wgf_light_set_baked` on each, a `wgf_light_volume_create` box around the place, and `wgf_light_volume_bake` once its files are loaded; what moves or flickers stays live.
 - **Fog: a far edge hidden, a haze over the distance, or a mist on the floor**: `wgf_layer3d_set_linear_fog` (clear to one distance, whole from another), `wgf_layer3d_set_exponential_fog`, or `wgf_layer3d_set_floor_fog`, any of them at once, then `wgf_layer3d_set_linear_fog_enabled` and its likes; its color the clear color's, so the distance ends in it.
@@ -1266,6 +1268,22 @@ def wgf_render_get_dpi_scale() : float
 def wgf_render_set_3d_scale(scale : float) : bool
 def wgf_render_get_3d_scale() : float
 
+// Sets or gets how many samples a pixel a 3D layer's view of the screen is drawn with, at any time: 4 smooths its
+// edges, 1 doesn't, and 0 (the default) has the window's (WGF_WINDOW_FLAG_MSAA), which are fixed as it opens.
+//
+// - A game whose settings have smooth edges opens its window without MSAA, and sets this.
+// - A view with other samples than the window's is drawn as one at a 3D scale is: into a target of its own, drawn
+//   back over the visible area. What set_3d_scale states of such a view is so here too, and both may be set.
+// - 2D, text, and the UI have the window's samples, whatever this is.
+// - With MSAA in the window as well, the window's samples are drawn and stored too, for the 2D alone.
+// - A view drawn into a render target has the target's (wgf_render_set_target_msaa_samples).
+// - An application that never sets it doesn't link any of this.
+//
+// The getter returns what is drawn with: the window's for 0, and 1 where the GPU can't draw with 4. The setter
+// returns false, without changing anything, for a number that isn't 0, 1, or 4.
+def wgf_render_set_3d_msaa_samples(samples : int) : bool
+def wgf_render_get_3d_msaa_samples() : int
+
 // Returns frame stats: the last frame's draw calls and triangles, and the bytes the GPU stores.
 //
 // - Draw calls and triangles count every pass: the layers', the shadows', the render
@@ -1363,6 +1381,17 @@ def wgf_render_read_screen() : uint /*wgf_texture_read_t*/
 // target, the setter returns false, and the getter returns transparent black.
 def wgf_render_set_target_clear_color(target : uint /*wgf_texture_t*/; color : uint /*wgf_color_t*/) : bool
 def wgf_render_get_target_clear_color(target : uint /*wgf_texture_t*/) : uint /*wgf_color_t*/
+
+// Sets or gets how many samples a pixel `target` is drawn with: 4 smooths the edges of what is drawn into it, 1
+// doesn't, and 0 (the default) has the window's (wgf_window_get_msaa_samples).
+//
+// - Set it once the target is created. Setting another number later blanks the target, until it is drawn into again.
+// - Its samples are stored only while it is drawn into, as its depth is (wgf_texture_create_target).
+//
+// The getter returns what is drawn with, and 0 for a texture that isn't a render target. The setter returns false
+// for one, and for a number that isn't 0, 1, or 4.
+def wgf_render_set_target_msaa_samples(target : uint /*wgf_texture_t*/; samples : int) : bool
+def wgf_render_get_target_msaa_samples(target : uint /*wgf_texture_t*/) : int
 
 // Adds, clears, or counts screen effects: post-processing of the finished frame.
 //
@@ -1585,23 +1614,37 @@ def wgf_window_set_icon(rgba : uint8 const?; size : int; width : int; height : i
 //   TRANSPARENT  Desktop: where the window system allows it. Web: the page under the canvas
 //                shows.
 //   MSAA         A request. A platform may provide fewer samples, and gfx draws with what the
-//                window obtained (wgf_window_get_msaa_samples).
+//                window obtained (wgf_window_get_msaa_samples). A 3D layer's samples may be
+//                changed as the application runs (wgf_render_set_3d_msaa_samples).
 //   VSYNC_OFF    Frames run as fast as they can, or at the target fps. The web is always in
 //                step with the display.
-//   LOW_DPI      Fewer pixels and softer edges. Without it, drawing is at the display's full
-//                density.
 //
 // Returns false, without changing anything, once the window has opened (logged), or for a bit that
 // isn't a flag.
 def wgf_window_set_flags(flags : uint) : bool
 def wgf_window_get_flags() : uint
 
-// Returns each open flag's answer: transparent, drawing at full density, in step with the
-// display, and MSAA requested.
+// Returns each open flag's answer: transparent, in step with the display, and MSAA requested.
 def wgf_window_is_transparent() : bool
-def wgf_window_is_high_dpi() : bool
 def wgf_window_is_vsync() : bool
 def wgf_window_is_msaa() : bool
+
+// Sets or gets the most pixels a logical pixel is drawn with along each axis (default: 0, no limit: the display's
+// full density). Call it before wgf_app_run.
+//
+// A phone's display may have 2.6 pixels to a logical one, so 7 times as many to draw as at 1. A limit of 2 is a
+// little softer, with 60% of the pixels 2.6 has. The whole window is drawn so, 2D, text, and the UI too
+// (wgf_render_set_3d_scale is the 3D's alone), and the system enlarges it to the display.
+//
+// - wgf_render_get_dpi_scale returns what is in use: the display's, or the limit where that is less. The window's
+//   size, the pointer, and touches are in logical pixels, as they are without a limit.
+// - On the web and Android, any limit of 1 or more. On the web it holds as the page is zoomed too.
+// - On a desktop, 1 alone does anything, where the window system enlarges a window: Windows, not Linux.
+//
+// Returns false, without changing anything, once the window has opened (logged), or for a limit below 1 that isn't
+// 0, or not finite.
+def wgf_window_set_max_dpi_scale(scale : float) : bool
+def wgf_window_get_max_dpi_scale() : float
 
 // Returns how many samples a pixel the window draws with: 1 without MSAA.
 //
@@ -1694,7 +1737,6 @@ WGF_WINDOW_FLAG_NONE = 0
 WGF_WINDOW_FLAG_TRANSPARENT = 1
 WGF_WINDOW_FLAG_MSAA = 2
 WGF_WINDOW_FLAG_VSYNC_OFF = 4
-WGF_WINDOW_FLAG_LOW_DPI = 8
 
 // Which way up the screen is held.
 // wgf_window_orientation_t: int constants
@@ -2295,7 +2337,8 @@ def wgf_layer3d_get_decal_mode(layer : uint /*wgf_actor_t*/) : int /*wgf_decal_m
 // - It is the layer's alone: 2D, the UI, and other layers don't glow.
 // - A layer with bloom or grading (below) is drawn into an image of its own first, which costs the GPU time by
 //   its pixels, whatever is on the layer: a smaller 3D scale (wgf_render_set_3d_scale) lowers it, and most
-//   of it is multisampling's (WGF_WINDOW_FLAG_MSAA), paid for twice.
+//   of it is multisampling's (WGF_WINDOW_FLAG_MSAA), paid for twice: once, where the layer alone has it
+//   (wgf_render_set_3d_msaa_samples).
 // - It is for a view on the screen. A layer drawn into a render target of the application's is drawn without
 //   any of these, and so is one on a GPU without such images (logged once).
 //
@@ -13463,8 +13506,8 @@ def wgf_texture_create(path : string) : uint /*wgf_texture_t*/
 // - You draw into it between wgf_render_begin_target and wgf_render_end_target
 //   (wgf_render.h).
 // - You then use it as any texture: drawn (wgf_draw_texture), on a sprite, or on a material.
-// - It has the screen's pixel format and samples (wgf_window_get_msaa_samples), and a depth buffer of
-//   its own, so whatever draws to the screen draws into it. Those are released once it hasn't been
+// - It has the screen's pixel format, its samples (or others: wgf_render_set_target_msaa_samples), and a depth
+//   buffer of its own, so whatever draws to the screen draws into it. Those are released once it hasn't been
 //   drawn into for about a second, and created again when it is: a picture drawn once retains its image alone.
 // - It doesn't have mipmaps.
 // - It is created from numbers: READY at once, without a path.
@@ -14532,4 +14575,4 @@ A vector of 4 floats, in order, without padding.
 
 The layout is a contract with every binding, and never changes.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API daf66b4e6f422564): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API ab412c084948fc3e): edit the generator, not this. -->
