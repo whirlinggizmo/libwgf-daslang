@@ -37,6 +37,7 @@ LIBWGF_DOCS = ROOT / 'binding' / 'docs'
 LIBWGF_GUIDES = [
     ('scene-files.md', 'Scene files', 'the scene file format: actors, components, prefabs, a whole scene'),
     ('autopilot-files.md', 'Autopilot files', 'an autopilot file: inputs and expectations on probes, flown headless'),
+    ('blender-addon.md', 'The Blender add-on', 'a `.blend` exported with its clips\' events, and as a scene file'),
 ]
 
 # what a shared worked line requires added for daslang, by its task (a task that is gone fails the generator)
@@ -81,7 +82,8 @@ Its calls' names are in llms-calls.txt, and each call's daslang signature and co
 under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
 - [The guides](llms-medium.txt): an application's scripts and build, what the host calls, hot reload, a \
-release, the web, and Asteroids, a whole game.
+release, the web, and Asteroids, a whole game; then libwgf's own on scene files, autopilot files, and its \
+Blender add-on.
 - [The calls](llms-calls.txt): every call's name, by header, less the header's prefix (`wgf_actor_` and \
 `set_position` is `wgf_actor_set_position`).
 - [Everything](llms-full.txt): this index, the guides, and every call as a daslang signature with its comment.

@@ -4,7 +4,7 @@
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
-- [The guides](llms-medium.txt): an application's scripts and build, what the host calls, hot reload, a release, the web, and Asteroids, a whole game.
+- [The guides](llms-medium.txt): an application's scripts and build, what the host calls, hot reload, a release, the web, and Asteroids, a whole game; then libwgf's own on scene files, autopilot files, and its Blender add-on.
 - [The calls](llms-calls.txt): every call's name, by header, less the header's prefix (`wgf_actor_` and `set_position` is `wgf_actor_set_position`).
 - [Everything](llms-full.txt): this index, the guides, and every call as a daslang signature with its comment.
 - [daslang, the language](https://github.com/GaijinEntertainment/daScript/tree/master/skills/daslang): its agents' guide, `SKILL.md` first, then `references/`. Every script here is `options gen2`.
