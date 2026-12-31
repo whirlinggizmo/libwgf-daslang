@@ -280,7 +280,7 @@ def main():
     args = parser.parse_args()
     queue = shutil.which('quiet-turn')
     if (queue and not args.command and not os.environ.get(QUEUED)
-            and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(',')):
+            and 'local' not in os.environ.get('QUIET_TURN_HELD', '').split(',')):
         os.environ[QUEUED] = '1'  # quiet-turn build doesn't mark what it runs, as run does: this does, so it runs once
         os.execv(queue, [queue, 'build', '--trial', '--who', args.who, '--expect', str(args.expect),
                          '--note', f'Wardens entrant {args.entrant.name}', '--',

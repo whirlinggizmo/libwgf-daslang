@@ -162,7 +162,7 @@ def main():
     if not args.daslang or not args.wgf:
         parser.error('name a daslang tree (--daslang or DASLANG_DIR) and a libwgf (--wgf or WGF_HOME)')
     queue = shutil.which('quiet-turn')
-    if queue and 'machine' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
+    if queue and 'local' not in os.environ.get('QUIET_TURN_HELD', '').split(','):
         os.execv(queue, [queue, 'run', '--who', args.who, '--expect', '10',  # two runs of the game and a look at the title (Rob's: one run, --expect 10)
                          '--note', f'Wardens grading shots {entrant.name}', '--',
                          sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]])
