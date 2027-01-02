@@ -1,6 +1,6 @@
 # libwgf for daslang
 
-> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API ab412c084948fc3e.
+> libwgf is a C framework for games, natively and on the web. This is its daslang binding: a script writes `require wgf` and calls libwgf by its C names (`wgf_actor_set_position(actor, x, y, z)`); each enum value, stock color, and numeric `#define` is a constant under its C name (`WGF_KEY_SPACE`, `WGF_COLOR_RED`). libwgf 0.1.0, API 93b2a3a445af6b9b.
 
 This is the index: what libwgf has, by what a game does with it. Look here before writing something a game usually requires; it is likely a call. Each header's line states what it is for and names its constants. Its calls' names are in llms-calls.txt, and each call's daslang signature and comment in llms-full.txt, each under the header's name: search them for `## wgf_actor.h`; don't read either whole.
 
@@ -42,6 +42,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - **A phone whose display is so dense that the game draws slowly**: `wgf_window_set_max_dpi_scale` at 2 before the run, for the whole window; or `wgf_render_set_3d_scale` for the 3D alone, as the game runs, with the text and the UI at the full density.
 - **A glow around flames and lamps (bloom), or a mood for the whole scene**: `wgf_layer3d_set_bloom` on the 3D layer, over what is lit brighter than white: an "emissive" color past 1, a strong light, ADD particles; `wgf_layer3d_set_contrast`, `wgf_layer3d_set_saturation`, and `wgf_layer3d_set_color_filter` grade it, and the UI stays as it is.
 - **Many still lights, a hall of torches or a street of lamps, for about what one costs**: `wgf_light_set_baked` on each, a `wgf_light_volume_create` box around the place, and `wgf_light_volume_bake` once its files are loaded; what moves or flickers stays live.
+- **Many lights that overlap on a floor in pieces, where a light ends in a straight line at a piece's border**: `wgf_layer3d_set_lighting` at PER_PIXEL: each pixel is lit by the lights that reach it most.
 - **Fog: a far edge hidden, a haze over the distance, or a mist on the floor**: `wgf_layer3d_set_linear_fog` (clear to one distance, whole from another), `wgf_layer3d_set_exponential_fog`, or `wgf_layer3d_set_floor_fog`, any of them at once, then `wgf_layer3d_set_linear_fog_enabled` and its likes; its color the clear color's, so the distance ends in it.
 - **A custom shader that changes one thing and is lit as everything else: a hole, a dissolve, a tint**: a surface shader (`wgf_shader_create`, `wgf_material_create_custom`) that ends with `wgf_output(wgf_lit(albedo, metallic, roughness, normal), alpha)`, its functions listed at the top of `shaders/wgf.glsl`.
 - **Blood, scorch marks, or a spell's marker on the ground (decals)**: `wgf_app_enable_decals`, then `wgf_decal3d_create` of a picture, placed on the ground as any actor: `wgf_decal3d_set_size`, wet by `wgf_decal3d_set_roughness`, glowing by `wgf_decal3d_set_emissive`, faded by `wgf_decal3d_set_tint`; `wgf_layer3d_set_decal_mode` draws them simpler on a weaker GPU.
@@ -72,7 +73,7 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - `wgf_handle.h`: An opaque number that refers to an object or a resource that libwgf owns, such as a texture, a model, a voice, or a file task.
 - `wgf_identity.h`: The application's identity: its company and product names, which name where its saved files and its downloaded assets are stored natively.
 - `wgf_layer2d.h`: A 2D layer: the root of a 2D tree, in logical pixels from the top-left, with y down.
-- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`, `WGF_DECAL_MODE_*`, `WGF_LAYER3D_CHANGE_*` (flags: combine with `|`).
+- `wgf_layer3d.h`: A 3D layer: the root of a 3D tree, seen through a 3D camera (wgf_camera3d.h). Constants: `WGF_LAYER3D_TONEMAP_*`, `WGF_DECAL_MODE_*`, `WGF_LAYER3D_CHANGE_*` (flags: combine with `|`), `WGF_LAYER3D_LIGHTING_PER_*`.
 - `wgf_play_state.h`: The state of whatever plays over time: for now, an audio voice and a model's animation. Constants: `WGF_PLAY_STATE_*`.
 - `wgf_world.h`: The simulation as a whole: libwgf's systems over the actors' components (wgf_component.h), the events they raise, and the simulated actors written out as text. Constants: `WGF_WORLD_EVENT_*`.
 
@@ -217,4 +218,4 @@ This is the index: what libwgf has, by what a game does with it. Look here befor
 - [ecs-scenes](examples/ecs-scenes/scripts/main.das): scenes built in code: a title, play, a pause menu over it, and game over, changed through each transition.
 - [template](template/scripts/main.das): what `tools/new.py` copies.
 
-<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API ab412c084948fc3e): edit the generator, not this. -->
+<!-- Generated by tools/dasbinding.py from binding/libwgf-api.json (libwgf 0.1.0, API 93b2a3a445af6b9b): edit the generator, not this. -->
